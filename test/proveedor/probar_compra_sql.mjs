@@ -750,6 +750,15 @@ const al_p = await alquilar("unlocktool", 0.01);
 await usuario("sop_alquiler.operar");
 al = await r1("select sop_proveedor.auto_lo_compra($1) r", [al_p]);
 ok(al.compra === false && al.motivo === "daria_perdida" && al.boton === true, "auto_lo_compra: daría pérdida → botón para Soporte", al);
+// Blindaje externa (Ari-Master, 20-nov): una cuenta del proveedor en 'libre' NO cuenta como propia. El automático igual compra.
+await servicio();
+const cl_ext = (await uno("insert into sop_alquiler.cuenta (herramienta, usuario, estado, externa) values ('unlocktool', 'del-proveedor', 'libre', true) returning id")).id;
+const al_ext = await alquilar();
+await usuario("sop_alquiler.operar");
+al = await r1("select sop_proveedor.auto_lo_compra($1) r", [al_ext]);
+ok(al.compra === true && al.motivo === null, "auto_lo_compra: una del proveedor ('externa') en libre NO es cuenta propia → compra igual", al);
+await servicio();
+await db.query("delete from sop_alquiler.cuenta where id = $1", [cl_ext]);
 const al_m = await alquilar("sinmodo");
 al = await r1("select sop_proveedor.auto_lo_compra($1) r", [al_m]);
 ok(al.compra === false && al.motivo === "modo_propio", "auto_lo_compra: herramienta propia → el automático no la compra", al);
