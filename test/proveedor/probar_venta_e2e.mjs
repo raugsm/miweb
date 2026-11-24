@@ -291,6 +291,22 @@ await db.exec(`select set_config('test.uid', '', false)`);
 ok(!(cat2?.items ?? []).some((x) => x.numero_servicio === "648"), "venta_catalogo_cliente: oculta lo que no está a la venta");
 await db.exec("update sop_proveedor.opcion set venta_a_la_venta = true where proveedor_clave = 'pkgsmhub' and numero_servicio = '648'");
 
+// captura FIEL del CODE: el proveedor devuelve CODE como OBJETO {string:"..."} (caso Octoplus #4867) → se entrega el contenido, no "[object Object]"
+await limpiar(); await control({ reset: true, saldo: 10, guion_por_defecto: ["espera", { estado: "exito", codigo: { string: "OCTO-BLOB-Om875gg3o5" } }] }); await saldoReg(10);
+await db.exec(`update sop_credito._saldo set centavos = 10000 where taller = '${TALLER}'`);
+await db.exec(`select set_config('test.uid', '${TALLER}', false)`);
+const cb = await call("venta_comprar", { p_numero_servicio: "648", p_datos: {} });
+await call("venta_pagar_saldo", { p_pedido: cb.pedido, p_pais: "pe" });
+await db.exec(`select set_config('test.uid', '', false)`);
+await ciclo(); await ciclo(); await ciclo();
+const pcb = await ped(cb.pedido);
+await db.exec(`select set_config('test.uid', '${TALLER}', false)`);
+const misb = await call("venta_mis_pedidos", {});
+await db.exec(`select set_config('test.uid', '', false)`);
+const filab = (misb?.pedidos ?? []).find((x) => x.pedido === cb.pedido);
+ok(pcb.estado === "entregado" && filab?.resultado === "OCTO-BLOB-Om875gg3o5",
+   "captura FIEL: CODE objeto {string:...} se entrega como contenido (no '[object Object]')", { estado: pcb.estado, resultado: filab?.resultado });
+
 // 11) REGRESIÓN Alquiler: con las 3 funciones modificadas, el camino 'auto' del Alquiler sigue entregando igual.
 await limpiar(); await control({ reset: true, saldo: 10, guion_por_defecto: ["espera", "exito"] }); await saldoReg(10);
 await db.exec(`insert into sop_alquiler.herramienta (clave, nombre, horas) values ('unlocktool', 'Unlock Tool', 6) on conflict do nothing;

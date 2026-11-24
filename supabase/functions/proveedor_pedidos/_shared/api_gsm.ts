@@ -60,6 +60,23 @@ export function leerPedido(json: unknown, llave = ""): RespuestaPedido {
   return { falla: "respuesta_rara", mensaje: msg };
 }
 
+// El CODE del proveedor NO tiene formato garantizado: puede venir string, número, o un objeto/envoltorio
+// (p.ej. Octoplus devolvió {string:"Om875…"}). NUNCA hacer String(objeto) → "[object Object]" (se perdía la entrega del #4867).
+// Captura FIEL: string tal cual; número/boolean a texto; objeto → se extrae un valor de texto conocido o, si no, el JSON completo.
+export function normalizarCode(c: unknown): string | null {
+  if (c === null || c === undefined) return null;
+  if (typeof c === "string") return c;
+  if (typeof c === "number" || typeof c === "boolean") return String(c);
+  if (typeof c === "object") {
+    const o = c as Record<string, unknown>;
+    for (const k of ["string", "code", "CODE", "value", "result", "token", "message"]) {
+      if (typeof o[k] === "string" && o[k]) return o[k] as string;
+    }
+    try { return JSON.stringify(c); } catch { return null; }
+  }
+  return null;
+}
+
 export function leerEstados(json: unknown, referencias: string[]): Map<string, EstadoPedido> | Falla {
   if (!json || typeof json !== "object" || Array.isArray(json)) return { falla: "respuesta_rara", mensaje: "estados: respuesta inesperada" };
   if ("ERROR" in (json as object)) {
@@ -73,7 +90,7 @@ export function leerEstados(json: unknown, referencias: string[]): Map<string, E
     const s = it?.SUCCESS?.[0];
     const st = s ? Number(s.STATUS) : NaN;
     if (!Number.isInteger(st)) continue;                                // sin dato de ese pedido: se pregunta en la próxima vuelta
-    m.set(r, { status: st, code: s?.CODE === null || s?.CODE === undefined ? null : String(s.CODE) });
+    m.set(r, { status: st, code: normalizarCode(s?.CODE) });            // captura FIEL (no String(obj); preserva blobs/envoltorios)
   }
   return m;
 }
