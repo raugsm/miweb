@@ -54,6 +54,9 @@ await db.exec(`alter table sop_proveedor.opcion add column if not exists venta_a
   alter table sop_proveedor.opcion add column if not exists venta_ganancia_usd numeric;`);
 await db.exec(`create schema sop_credito;
   create table sop_credito._reembolsos (servicio text, taller uuid, centavos int, referencia text, motivo text, en timestamptz default now());
+  create table sop_credito._consumos (servicio text, taller uuid, centavos int, referencia text, en timestamptz default now());
+  create table sop_credito._saldo (taller uuid primary key, centavos int);
+  create function sop_credito.taller_de(p uuid) returns uuid language sql stable as $$ select p $$;   -- en el test el ref del taller = su uid
   create function sop_credito.reembolsar_a_saldo(p_servicio text, p_taller_uid uuid, p_centavos int, p_referencia text, p_codigo text, p_motivo text)
    returns jsonb language plpgsql as $$
    begin
@@ -62,9 +65,30 @@ await db.exec(`create schema sop_credito;
      end if;
      insert into sop_credito._reembolsos (servicio, taller, centavos, referencia, motivo) values (p_servicio, p_taller_uid, p_centavos, p_referencia, p_motivo);
      return jsonb_build_object('ok', true, 'repetido', false, 'centavos', p_centavos);
-   end $$;`);
+   end $$;
+   create function sop_credito.consumir(p_taller uuid, p_centavos int, p_servicio text, p_referencia text, p_motivo text default null, p_actor uuid default null, p_pais text default null)
+    returns jsonb language plpgsql as $$
+    declare v int;
+    begin
+      if exists (select 1 from sop_credito._consumos where servicio = p_servicio and referencia = p_referencia) then
+        return jsonb_build_object('ok', true, 'repetido', true);
+      end if;
+      select coalesce(centavos, 0) into v from sop_credito._saldo where taller = p_taller;
+      if coalesce(v, 0) < p_centavos then return jsonb_build_object('ok', false, 'motivo', 'saldo_insuficiente', 'saldo_centavos', coalesce(v, 0)); end if;
+      update sop_credito._saldo set centavos = centavos - p_centavos where taller = p_taller;
+      insert into sop_credito._consumos (servicio, taller, centavos, referencia) values (p_servicio, p_taller, p_centavos, p_referencia);
+      return jsonb_build_object('ok', true, 'repetido', false, 'movimiento', gen_random_uuid(), 'saldo_centavos', (select centavos from sop_credito._saldo where taller = p_taller));
+    end $$;`);
+await db.exec(`create schema if not exists sop_config; create table if not exists sop_config.ajuste (clave text primary key, valor text);
+  insert into sop_config.ajuste (clave, valor) values ('venta_ganancia_general', '1') on conflict (clave) do nothing;
+  create schema pago;
+  create table pago.cobro_servicio (cobro_id uuid, servicio text, referencia_externa text);
+  create table pago.cobro_estado (cobro_id uuid, estado text, en timestamptz default now());
+  create schema sop_auditoria; create function sop_auditoria.registro(a text, b text, c text, d text, e jsonb) returns void language plpgsql as $$ begin end $$;`);
 await db.exec(readFileSync(D + "20261123-venta-backend.sql", "utf8"));
+await db.exec(readFileSync(D + "20261123-venta-pago.sql", "utf8"));
 await db.exec(readFileSync(D + "20261123-venta-ganancias-perdidas.sql", "utf8"));
+await db.exec(`insert into sop_credito._saldo (taller, centavos) values ('${TALLER}', 10000);`);   // $100 de saldo para el taller de prueba
 // para los lectores LV9/LV10 (gate de capacidad) y el nombre del taller en LV10
 await db.exec(`create or replace function sop_acceso.tiene_capacidad(p text) returns boolean language sql stable as $$ select true $$;
   insert into sop_acceso.usuario (id, nombre) values ('${TALLER}', 'Taller de prueba');`);
@@ -202,6 +226,55 @@ const l = await call("venta_perdidas", {});
 ok(g?.vendidos >= 3 && Math.abs(g.ganancia - (g.entro - g.costo)) < 0.001 && g.pendientes.en_duda >= 1,
    "LV9: cuenta los entregados con evidencia, ganancia = entró − costo, en_duda pendiente", { vendidos: g?.vendidos, ganancia: g?.ganancia, en_duda: g?.pendientes?.en_duda });
 ok(l?.cuantas >= 1 && Math.abs(l.total - 0.59) < 0.001, "LV10: la devolución cuenta como PÉRDIDA = costo (0.59)", { total: l?.total, cuantas: l?.cuantas });
+
+// ============ PAGO DE VENTA (empalme con la caja) ============
+await limpiar(); await control({ reset: true, saldo: 10, guion_por_defecto: ["espera", { estado: "exito", codigo: "LIC-PAGO" }] }); await saldoReg(10);
+await db.exec(`update sop_credito._saldo set centavos = 10000 where taller = '${TALLER}'`);
+await db.exec(`select set_config('test.uid', '${TALLER}', false)`);
+let c = await call("venta_comprar", { p_numero_servicio: "648", p_datos: { email: "c@t.com" } });
+ok(c?.ok === true && c.pedido && Number(c.precio) > 0, "venta_comprar: crea pedido pendiente con precio (costo+ganancia)", c);
+const pid = c.pedido;
+ok((await ped(pid)).estado === "preparando", "venta_comprar: el pedido queda 'preparando' (pendiente de pago)", (await ped(pid)).estado);
+await db.exec(`select set_config('test.uid', '', false)`);
+const antesOrd = (await estadoMock()).llamadas?.placeimeiorder ?? 0;
+await ciclo();
+ok((await ped(pid)).estado === "preparando" && ((await estadoMock()).llamadas?.placeimeiorder ?? 0) === antesOrd,
+   "pendiente de pago: el cron NO manda el pedido al proveedor", { estado: (await ped(pid)).estado });
+await db.exec(`select set_config('test.uid', '${TALLER}', false)`);
+let pg = await call("venta_pagar_saldo", { p_pedido: pid, p_pais: "pe" });
+await db.exec(`select set_config('test.uid', '', false)`);
+ok(pg?.ok === true && (await ped(pid)).estado === "por_enviar", "venta_pagar_saldo: paga con saldo y suelta a 'por_enviar'", { pg, estado: (await ped(pid)).estado });
+await ciclo(); await ciclo(); await ciclo();
+ok((await ped(pid)).estado === "entregado", "pagado con saldo: el cron compra y entrega", (await ped(pid)).estado);
+ok((await uno("select centavos from sop_credito._saldo where taller = $1", [TALLER])).centavos < 10000, "pagado con saldo: se descontó del saldo del taller");
+
+// saldo insuficiente → el pedido sigue pendiente, no se manda
+await db.exec(`update sop_credito._saldo set centavos = 10 where taller = '${TALLER}'`);
+await db.exec(`select set_config('test.uid', '${TALLER}', false)`);
+c = await call("venta_comprar", { p_numero_servicio: "648", p_datos: {} });
+pg = await call("venta_pagar_saldo", { p_pedido: c.pedido, p_pais: "pe" });
+await db.exec(`select set_config('test.uid', '', false)`);
+ok(pg?.ok === false && pg.motivo === "saldo_insuficiente" && (await ped(c.pedido)).estado === "preparando",
+   "venta_pagar_saldo sin saldo: saldo_insuficiente y el pedido sigue pendiente", pg);
+await db.exec(`update sop_credito._saldo set centavos = 10000 where taller = '${TALLER}'`);
+
+// pago EXTERNO (Binance/Yape): trigger AFTER INSERT en pago.cobro_estado
+await db.exec(`select set_config('test.uid', '${TALLER}', false)`);
+c = await call("venta_comprar", { p_numero_servicio: "648", p_datos: {} });
+await db.exec(`select set_config('test.uid', '', false)`);
+const cob = "22222222-2222-2222-2222-222222222222";
+await db.exec(`insert into pago.cobro_servicio (cobro_id, servicio, referencia_externa) values ('${cob}', 'venta', '${c.pedido}')`);
+await db.exec(`insert into pago.cobro_estado (cobro_id, estado) values ('${cob}', 'confirmado')`);
+ok((await ped(c.pedido)).estado === "por_enviar", "pago externo CONFIRMADO: el trigger suelta el pedido a 'por_enviar'", (await ped(c.pedido)).estado);
+
+// cobro externo que CADUCA sin pagar → el trigger anula el pedido pendiente
+await db.exec(`select set_config('test.uid', '${TALLER}', false)`);
+c = await call("venta_comprar", { p_numero_servicio: "648", p_datos: {} });
+await db.exec(`select set_config('test.uid', '', false)`);
+const cob2 = "33333333-3333-3333-3333-333333333333";
+await db.exec(`insert into pago.cobro_servicio (cobro_id, servicio, referencia_externa) values ('${cob2}', 'venta', '${c.pedido}')`);
+await db.exec(`insert into pago.cobro_estado (cobro_id, estado) values ('${cob2}', 'caducado')`);
+ok((await ped(c.pedido)).estado === "anulado", "pago externo CADUCADO sin pagar: el trigger anula el pedido pendiente", (await ped(c.pedido)).estado);
 
 // 11) REGRESIÓN Alquiler: con las 3 funciones modificadas, el camino 'auto' del Alquiler sigue entregando igual.
 await limpiar(); await control({ reset: true, saldo: 10, guion_por_defecto: ["espera", "exito"] }); await saldoReg(10);
