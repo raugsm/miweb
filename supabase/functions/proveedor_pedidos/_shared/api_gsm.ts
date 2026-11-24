@@ -21,17 +21,22 @@ const LLAVE = /^authentication failed!?$/i;
 export function xmlPedido(numeroServicio: string, extras?: Record<string, unknown> | null): string {
   if (!/^\d{1,9}$/.test(numeroServicio)) throw new Error("numero_servicio_invalido");
   // Venta: los campos que llenó el cliente (de venta_datos) van como CUSTOMFIELD = base64(JSON). Alquiler: sin extras → igual que antes.
+  // Créditos: la cantidad (qnt) va en <QNT> (param estándar Dhru), NO en CUSTOMFIELD. Sin qnt → QNT=1 (licencias/alquiler igual).
+  let qnt = 1;
   let cf = "";
   if (extras && typeof extras === "object") {
+    const q = Number(String((extras as Record<string, unknown>).qnt ?? "").replace(/\D/g, ""));
+    if (Number.isFinite(q) && q >= 1) qnt = Math.min(q, 999);
     const limpio: Record<string, string> = {};
     for (const [k, v] of Object.entries(extras)) {
-      if (k.startsWith("_")) continue;                      // claves internas (_cobro_ref, _resultado_tipo) no van al proveedor
+      if (k.startsWith("_")) continue;                      // claves internas (_cobro_ref, _resultado_tipo, _es_credito, _unit) no van al proveedor
+      if (k === "qnt") continue;                            // la cantidad va en <QNT>, no en CUSTOMFIELD
       if (v === null || v === undefined) continue;
       limpio[k] = String(v);
     }
     if (Object.keys(limpio).length) cf = `<CUSTOMFIELD>${btoa(JSON.stringify(limpio))}</CUSTOMFIELD>`;
   }
-  return `<PARAMETERS><ID>${numeroServicio}</ID><QNT>1</QNT>${cf}</PARAMETERS>`;
+  return `<PARAMETERS><ID>${numeroServicio}</ID><QNT>${qnt}</QNT>${cf}</PARAMETERS>`;
 }
 
 // Claves no numéricas: con claves 0..n-1 PHP devuelve un arreglo en vez de un objeto.
