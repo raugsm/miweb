@@ -174,14 +174,14 @@ export class PkProvider implements ProveedorFrp {
     this.aes = new AesRelay(te.encode(cfg.aesKey), te.encode(cfg.aesIv));
   }
 
-  static fromEnv(): PkProvider {
+  static fromEnv(creds?: { usuario?: string; password?: string }): PkProvider {
     const env = (k: string, d = ""): string =>
       (typeof Deno !== "undefined" ? Deno.env.get(k) : process.env[k]) ?? d;
 
     return new PkProvider({
       url: env("PK_RELAY_URL", "https://pkunlocker.site/lalieur/relay2.php"),
-      usuario: env("PK_USER"),
-      password: env("PK_PASS"),
+      usuario: creds?.usuario || env("PK_USER"),     // store del panel (frp_cred_motor('pk')) primero; fallback a env
+      password: creds?.password || env("PK_PASS"),
       aesKey: env("PK_AES_KEY", ""),   // SIN default: la clave sale solo de secrets
       aesIv: env("PK_AES_IV", ""),
       serviceId: env("PK_SERVICE_ID", "3"),
@@ -395,10 +395,10 @@ export class MockProvider implements ProveedorFrp {
 // Fábrica
 // ---------------------------------------------------------------------------
 
-export function getProvider(codigo?: string): ProveedorFrp {
+export function getProvider(codigo?: string, creds?: { usuario?: string; password?: string }): ProveedorFrp {
   const c = codigo ??
     (typeof Deno !== "undefined" ? Deno.env.get("PK_MODO") : process.env["PK_MODO"]) ?? "mock";
-  if (c === "pk") return PkProvider.fromEnv();
+  if (c === "pk") return PkProvider.fromEnv(creds);
   return new MockProvider();
 }
 

@@ -4,8 +4,26 @@
 // La llama el backend (frp_autorizar / service_role), nunca el técnico directo (guardia x-pk-internal).
 // Rutas: GET .../health -> {ok,reason,detail} (CKS, sin gastar); POST -> autorizar (mock o pk).
 import { getProvider, ProviderError, type AutorizacionRequest, type PcInfo } from "./_shared/pk.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const env = (k: string, d = ""): string => (globalThis as { Deno?: { env: { get(k: string): string | undefined } } }).Deno?.env?.get(k) ?? d;
+
+// Credenciales de PK desde el store cifrado del panel (sop_config.frp_cred_motor('pk'), service role ARIAD_SVC),
+// con fallback a env PK_USER/PK_PASS (lo resuelve PkProvider.fromEnv). Nunca se loguea usuario ni clave.
+async function obtenerCredsPk(): Promise<{ usuario?: string; password?: string } | undefined> {
+  const url = env("ARIAD_URL");
+  const svc = env("ARIAD_SVC");
+  if (!url || !svc) return undefined;
+  try {
+    const db = createClient(url, svc, { auth: { persistSession: false } });
+    const { data } = await db.schema("sop_config").rpc("frp_cred_motor", { p_proveedor: "pk" });
+    const d = data as { usuario?: string; clave?: string } | null;
+    if (d && d.clave) return { usuario: String(d.usuario ?? ""), password: String(d.clave) };
+  } catch (e) {
+    console.error("pk_cred_store", String((e as Error)?.message ?? e)); // nunca la clave
+  }
+  return undefined;
+}
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -47,10 +65,13 @@ export async function handler(req: Request): Promise<Response> {
     return json(401, { ok: false, error: "no_autorizado" });
   }
 
+  // Credenciales desde el panel (store cifrado) para modo pk; en mock no hace falta. Fallback a env dentro de fromEnv.
+  const credsPk = modo === "pk" ? await obtenerCredsPk() : undefined;
+
   // HEALTH: CKS sin gastar -> {ok,reason,detail}
   if (req.method === "GET" || url.pathname.endsWith("/health")) {
     try {
-      const prov = getProvider(modo === "pk" ? "pk" : "mock");
+      const prov = getProvider(modo === "pk" ? "pk" : "mock", credsPk);
       const s = await prov.saludDetalle();
       return json(200, { provider: prov.codigo, modo, pk_enabled: habilitado, ok: s.ok, reason: s.reason, detail: s.detail });
     } catch (e) {
@@ -78,7 +99,7 @@ export async function handler(req: Request): Promise<Response> {
     mitoken: String(body?.mitoken ?? ""), pcinfo: pc,
   };
   try {
-    const prov = getProvider(modo === "pk" ? "pk" : "mock");
+    const prov = getProvider(modo === "pk" ? "pk" : "mock", credsPk);
     const r = await prov.autorizar(reqAuth);
     // token normalizado y opaco; nunca se loguea; la app lo usa una sola vez
     return json(200, { ok: true, modo: prov.codigo, token: r.token, expira_en_segundos: r.expiraEnSegundos, referencia: r.referencia });
