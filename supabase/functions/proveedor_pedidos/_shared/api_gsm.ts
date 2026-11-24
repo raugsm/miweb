@@ -18,9 +18,20 @@ const LIMPIOS = [/^authentication failed!?$/i, /^invalid action!?$/i, /^paramete
   /^customfield must [a-z0-9 ]{1,60}\.?$/i, /^[a-z0-9 _-]{1,60} is required\.?$/i];
 const LLAVE = /^authentication failed!?$/i;
 
-export function xmlPedido(numeroServicio: string): string {
+export function xmlPedido(numeroServicio: string, extras?: Record<string, unknown> | null): string {
   if (!/^\d{1,9}$/.test(numeroServicio)) throw new Error("numero_servicio_invalido");
-  return `<PARAMETERS><ID>${numeroServicio}</ID><QNT>1</QNT></PARAMETERS>`;
+  // Venta: los campos que llenó el cliente (de venta_datos) van como CUSTOMFIELD = base64(JSON). Alquiler: sin extras → igual que antes.
+  let cf = "";
+  if (extras && typeof extras === "object") {
+    const limpio: Record<string, string> = {};
+    for (const [k, v] of Object.entries(extras)) {
+      if (k.startsWith("_")) continue;                      // claves internas (_cobro_ref, _resultado_tipo) no van al proveedor
+      if (v === null || v === undefined) continue;
+      limpio[k] = String(v);
+    }
+    if (Object.keys(limpio).length) cf = `<CUSTOMFIELD>${btoa(JSON.stringify(limpio))}</CUSTOMFIELD>`;
+  }
+  return `<PARAMETERS><ID>${numeroServicio}</ID><QNT>1</QNT>${cf}</PARAMETERS>`;
 }
 
 // Claves no numéricas: con claves 0..n-1 PHP devuelve un arreglo en vez de un objeto.
@@ -92,8 +103,8 @@ export function apiGsm(url: string, usuario: string, llave: string, esperaMs = 4
       if (e !== null) return { falla: LLAVE.test(e.trim()) ? "llave" : "respuesta_rara", mensaje: tapar(e, llave) };
       return saldoDe(j);
     },
-    async pedir(numeroServicio: string) {
-      const j = await post("placeimeiorder", xmlPedido(numeroServicio));
+    async pedir(numeroServicio: string, extras?: Record<string, unknown> | null) {
+      const j = await post("placeimeiorder", xmlPedido(numeroServicio, extras));
       return falla(j) ? j : leerPedido(j, llave);
     },
     async estados(referencias: string[]) {

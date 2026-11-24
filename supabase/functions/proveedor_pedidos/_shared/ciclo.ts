@@ -13,7 +13,7 @@ export type EstadoPedido = { status: number; code: string | null };
 
 export interface Api {
   saldo(): Promise<Saldo | Falla>;
-  pedir(numeroServicio: string): Promise<RespuestaPedido>;
+  pedir(numeroServicio: string, extras?: Record<string, unknown> | null): Promise<RespuestaPedido>;
   estados(referencias: string[]): Promise<Map<string, EstadoPedido> | Falla>;
 }
 export interface Avisos { enviar(texto: string): Promise<boolean>; }
@@ -43,11 +43,13 @@ async function saldoFresco(rpc: Rpc, api: Api, proveedor: string): Promise<numbe
 export async function enviarUno(rpc: Rpc, api: Api, proveedor: string, pedido: string): Promise<string> {
   const antes = await saldoFresco(rpc, api, proveedor);
   if (antes === null) return "por_enviar";                                     // fila 17: si no responde el saldo, no se pide
-  const prep = await llamar<{ ok: boolean; motivo?: string; numero_servicio?: string; costo?: number; espera?: boolean }>(rpc, "pedido_preparar", { p_pedido: pedido });
+  const prep = await llamar<{ ok: boolean; motivo?: string; numero_servicio?: string; costo?: number; espera?: boolean; origen?: string; venta_datos?: Record<string, unknown> | null }>(rpc, "pedido_preparar", { p_pedido: pedido });
   if (!prep.ok) return prep.motivo === "ya_no_esta_por_enviar" ? "ya_tomado" : prep.motivo === "ocupado" ? "ocupado" : prep.espera ? "espera" : "omitido";
   // Desde acá el pedido está «enviando» en la base: si este proceso muere, W5 lo pasa a «en duda».
+  // Venta: se mandan los campos del cliente (venta_datos) como CUSTOMFIELD. Alquiler: extras = null (XML igual que siempre).
+  const extras = prep.origen === "venta" ? (prep.venta_datos ?? null) : null;
   let r: RespuestaPedido;
-  try { r = await api.pedir(prep.numero_servicio!); } catch (e) { r = { falla: "sin_respuesta", mensaje: String((e as Error)?.message ?? e) }; }
+  try { r = await api.pedir(prep.numero_servicio!, extras); } catch (e) { r = { falla: "sin_respuesta", mensaje: String((e as Error)?.message ?? e) }; }
   if ("aceptado" in r) {
     // Si la base falla justo acá, el pedido queda «enviando» y W5 lo pasa a «en duda»: el número tiene que quedar en el registro.
     let g: { ok: boolean; estado?: string };
