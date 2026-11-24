@@ -78,6 +78,14 @@ await db.exec(`create schema if not exists sop_config; create table if not exist
 await db.exec(readFileSync(D + "20261123-venta-backend.sql", "utf8"));
 await db.exec(readFileSync(D + "20261123-venta-pago.sql", "utf8"));
 await db.exec(readFileSync(D + "20261123-venta-catalogo-cliente.sql", "utf8"));
+// contador DIARIO compartido (stub de sop_comun.folio_dia = el de Ari-Master) + código AT- en el pedido (Opción B)
+await db.exec(`create table sop_comun.contador_dia (dia date primary key, ultimo int);
+  create function sop_comun.folio_dia(out o_dia date, out o_num int) returns record language plpgsql as $$
+  begin o_dia := current_date;
+    insert into sop_comun.contador_dia(dia, ultimo) values (o_dia, 1)
+      on conflict (dia) do update set ultimo = sop_comun.contador_dia.ultimo + 1 returning ultimo into o_num;
+  end $$;`);
+await db.exec(readFileSync(D + "20261124-pedido-codigo-at.sql", "utf8"));   // columna codigo + _codigo_at + venta_comprar/venta_mis_pedidos v2
 // --- piezas de Créditos (en seco) ---
 await db.exec(readFileSync(D + "20261124-creditos-catalogo-cliente.sql", "utf8"));
 await db.exec(readFileSync(D + "20261124-creditos-pago.sql", "utf8"));
@@ -131,6 +139,7 @@ await saldoReg(10);
 const saldo0 = await saldoC();
 let r = await comoTaller("creditos_comprar", { p_numero_servicio: "648", p_datos: { qnt: "3", email: "c@taller.com" } });
 ok(r?.ok === true && Number(r.precio) === 1.95 && Number(r.unitario) === 0.65 && r.cantidad === 3, "créditos compra: qnt 3 → total 1.95 = 0.65×3", r);
+ok(/^AT-\d{6}-\d+$/.test(r.codigo ?? ""), "créditos: AT- minteado en la compra (código humano)", r.codigo);
 const id = r.pedido;
 let p = await ped(id);
 ok(p.estado === "preparando" && Number(p.costo_esperado) === 1.77 && p.venta_datos?.qnt === 3 && p.venta_datos?._es_credito === true,
@@ -151,6 +160,11 @@ ok(/<QNT>3<\/QNT>/.test(pet?.parameters ?? ""), "créditos: el pedido al proveed
 await ciclo(); await ciclo();                    // seguir → éxito → entrega
 p = await ped(id);
 ok(p.estado === "entregado", "créditos: entregado tras el ciclo", { estado: p.estado });
+// Mis pedidos (enmascarado) muestra el AT- y oculta internos (_es_credito/_unit)
+const mis = await comoTaller("venta_mis_pedidos", {});
+const fila = (mis?.pedidos ?? []).find((x) => x.pedido === id);
+ok(fila && /^AT-\d{6}-\d+$/.test(fila.codigo ?? "") && !("_es_credito" in (fila.datos ?? {})) && !("_unit" in (fila.datos ?? {})),
+   "créditos: «Mis pedidos» muestra el código AT- y oculta claves internas", { codigo: fila?.codigo, datos: fila?.datos });
 
 // 6) Pago EXTERNO por el hook (servicio='creditos'): otro pedido, confirmar cobro externo → se suelta.
 // (El mock no modela el precio por QNT, así que el ciclo anterior disparó la guarda 'cobro_distinto' y apagó 648.
@@ -176,6 +190,11 @@ r = await comoTaller("creditos_comprar", { p_numero_servicio: "648", p_datos: { 
 ok(r?.ok === true && r.cantidad === 1 && Number(r.precio) === 0.65, "créditos guarda: sin qnt → cantidad 1", r);
 r = await comoTaller("creditos_comprar", { p_numero_servicio: "648", p_datos: { qnt: "5000" } });          // sobre el tope
 ok(r?.ok === true && r.cantidad === 999, "créditos guarda: qnt 5000 → tope 999", { cantidad: r?.cantidad });
+
+// 8) venta_comprar v2 (Licencias) también mintea el AT- (misma pieza _codigo_at).
+const licNum = (await uno("select numero_servicio n from sop_proveedor.opcion where proveedor_clave='pkgsmhub' and tipo='SERVER' and categoria='licencia' and costo > 0 limit 1"))?.n;
+const rv = await comoTaller("venta_comprar", { p_numero_servicio: licNum, p_datos: { email: "l@x.com" } });
+ok(rv?.ok === true && /^AT-\d{6}-\d+$/.test(rv.codigo ?? ""), "venta_comprar v2 (Licencias) también mintea AT-", { num: licNum, codigo: rv?.codigo });
 
 console.log(fallas === 0 ? "\n[OK] TODO VERDE (creditos)" : `\n[X] ${fallas} FALLA(S)`);
 await mock.cerrar?.();
