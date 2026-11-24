@@ -88,6 +88,7 @@ await db.exec(`create schema if not exists sop_config; create table if not exist
 await db.exec(readFileSync(D + "20261123-venta-backend.sql", "utf8"));
 await db.exec(readFileSync(D + "20261123-venta-pago.sql", "utf8"));
 await db.exec(readFileSync(D + "20261123-venta-ganancias-perdidas.sql", "utf8"));
+await db.exec(readFileSync(D + "20261123-venta-catalogo-cliente.sql", "utf8"));
 await db.exec(`insert into sop_credito._saldo (taller, centavos) values ('${TALLER}', 10000);`);   // $100 de saldo para el taller de prueba
 // para los lectores LV9/LV10 (gate de capacidad) y el nombre del taller en LV10
 await db.exec(`create or replace function sop_acceso.tiene_capacidad(p text) returns boolean language sql stable as $$ select true $$;
@@ -96,7 +97,7 @@ await db.exec(`create or replace function sop_acceso.tiene_capacidad(p text) ret
 await db.exec(`select set_config('request.jwt.claims', '{"role":"service_role"}', false)`);
 await db.query("select sop_proveedor.catalogo_sincronizar('pkgsmhub', $1::jsonb, true, null)", [JSON.stringify(vivo.opciones)]);
 // 648 = servicio que conoce el mock (costo 0.59). Lo dejamos a la venta (default true) y con costo.
-await db.exec(`update sop_proveedor.opcion set venta_a_la_venta = true where proveedor_clave = 'pkgsmhub' and numero_servicio = '648';
+await db.exec(`update sop_proveedor.opcion set venta_a_la_venta = true, tipo = 'SERVER' where proveedor_clave = 'pkgsmhub' and numero_servicio = '648';
   update sop_proveedor.proveedor set respaldo_encendido = true, gasto_maximo_dia = 1000;`);
 
 const TABLA = new Set(["pedidos_a_seguir", "pedidos_por_enviar", "alertas_por_enviar"]);
@@ -275,6 +276,20 @@ const cob2 = "33333333-3333-3333-3333-333333333333";
 await db.exec(`insert into pago.cobro_servicio (cobro_id, servicio, referencia_externa) values ('${cob2}', 'venta', '${c.pedido}')`);
 await db.exec(`insert into pago.cobro_estado (cobro_id, estado) values ('${cob2}', 'caducado')`);
 ok((await ped(c.pedido)).estado === "anulado", "pago externo CADUCADO sin pagar: el trigger anula el pedido pendiente", (await ped(c.pedido)).estado);
+
+// catálogo del cliente (enmascarado): precio sí, costo/ganancia NO; solo lo disponible, oculta lo que no está a la venta
+await db.exec(`select set_config('test.uid', '${TALLER}', false)`);
+const cat = await call("venta_catalogo_cliente", { p_buscar: "648" });
+await db.exec(`select set_config('test.uid', '', false)`);
+const it = (cat?.items ?? []).find((x) => x.numero_servicio === "648");
+ok(it && Number(it.precio) > 0 && !("costo" in it) && !("ganancia" in it) && !("venta_ganancia_usd" in it),
+   "venta_catalogo_cliente: muestra precio, OCULTA costo/ganancia", it);
+await db.exec("update sop_proveedor.opcion set venta_a_la_venta = false where proveedor_clave = 'pkgsmhub' and numero_servicio = '648'");
+await db.exec(`select set_config('test.uid', '${TALLER}', false)`);
+const cat2 = await call("venta_catalogo_cliente", { p_buscar: "648" });
+await db.exec(`select set_config('test.uid', '', false)`);
+ok(!(cat2?.items ?? []).some((x) => x.numero_servicio === "648"), "venta_catalogo_cliente: oculta lo que no está a la venta");
+await db.exec("update sop_proveedor.opcion set venta_a_la_venta = true where proveedor_clave = 'pkgsmhub' and numero_servicio = '648'");
 
 // 11) REGRESIÓN Alquiler: con las 3 funciones modificadas, el camino 'auto' del Alquiler sigue entregando igual.
 await limpiar(); await control({ reset: true, saldo: 10, guion_por_defecto: ["espera", "exito"] }); await saldoReg(10);
