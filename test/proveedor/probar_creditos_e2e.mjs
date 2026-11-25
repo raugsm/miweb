@@ -96,7 +96,7 @@ await db.exec(`insert into sop_credito._saldo (taller, centavos) values ('${TALL
 await db.exec(`select set_config('request.jwt.claims', '{"role":"service_role"}', false)`);
 await db.query("select sop_proveedor.catalogo_sincronizar('pkgsmhub', $1::jsonb, true, null)", [JSON.stringify(vivo.opciones)]);
 // 648 (costo 0.59, lo conoce el mock) = CRÉDITO. Otra opción cualquiera = LICENCIA (para cruzar los dos catálogos).
-await db.exec(`update sop_proveedor.opcion set venta_a_la_venta = true, tipo = 'SERVER', categoria = 'credito'
+await db.exec(`update sop_proveedor.opcion set venta_a_la_venta = true, tipo = 'SERVER', categoria = 'credito', min_qnt = 1, max_qnt = 10
     where proveedor_clave = 'pkgsmhub' and numero_servicio = '648';
   update sop_proveedor.opcion set categoria = 'licencia' where proveedor_clave = 'pkgsmhub' and tipo = 'SERVER'
     and numero_servicio = (select min(numero_servicio) from sop_proveedor.opcion where proveedor_clave = 'pkgsmhub' and tipo = 'SERVER' and numero_servicio <> '648' and costo > 0);
@@ -128,6 +128,7 @@ const catC = await comoTaller("creditos_catalogo_cliente", {});
 const it648 = (catC?.items ?? []).find((x) => x.numero_servicio === "648");
 ok(it648 && Number(it648.precio_unitario) === 0.65 && !("costo" in it648) && !("ganancia" in it648),
    "créditos catálogo: 648 a precio_unitario 0.65 (×1.10), sin costo/ganancia", it648);
+ok(it648 && it648.min === 1 && it648.max === 10, "créditos catálogo: expone min/max (1..10) del proveedor", { min: it648?.min, max: it648?.max });
 
 // 2) Venta (Licencias) ya NO cuela el crédito 648.
 const catV = await comoTaller("venta_catalogo_cliente", {});
@@ -185,11 +186,18 @@ ok(p.estado === "por_enviar", "créditos pago externo: el hook ('creditos') solt
 await db.exec(`update sop_proveedor.opcion set categoria = 'licencia' where proveedor_clave='pkgsmhub' and numero_servicio='648'`);
 r = await comoTaller("creditos_comprar", { p_numero_servicio: "648", p_datos: { qnt: "2" } });
 ok(r?.ok === false && r.motivo === "no_es_credito", "créditos guarda: comprar un no-crédito rechaza (no_es_credito)", r);
-await db.exec(`update sop_proveedor.opcion set categoria = 'credito' where proveedor_clave='pkgsmhub' and numero_servicio='648'`);
-r = await comoTaller("creditos_comprar", { p_numero_servicio: "648", p_datos: { email: "x@y.com" } });   // sin qnt
-ok(r?.ok === true && r.cantidad === 1 && Number(r.precio) === 0.65, "créditos guarda: sin qnt → cantidad 1", r);
-r = await comoTaller("creditos_comprar", { p_numero_servicio: "648", p_datos: { qnt: "5000" } });          // sobre el tope
-ok(r?.ok === true && r.cantidad === 999, "créditos guarda: qnt 5000 → tope 999", { cantidad: r?.cantidad });
+await db.exec(`update sop_proveedor.opcion set categoria = 'credito', min_qnt = 1, max_qnt = 10 where proveedor_clave='pkgsmhub' and numero_servicio='648'`);
+r = await comoTaller("creditos_comprar", { p_numero_servicio: "648", p_datos: { email: "x@y.com" } });   // sin qnt → mínimo (1)
+ok(r?.ok === true && r.cantidad === 1 && Number(r.precio) === 0.65, "créditos guarda: sin qnt → cantidad mínima (1)", r);
+r = await comoTaller("creditos_comprar", { p_numero_servicio: "648", p_datos: { qnt: "5000" } });          // sobre el máx del ítem (10)
+ok(r?.ok === true && r.cantidad === 10, "créditos guarda: qnt 5000 → tope POR ÍTEM (max_qnt 10)", { cantidad: r?.cantidad });
+await db.exec(`update sop_proveedor.opcion set max_qnt = null where proveedor_clave='pkgsmhub' and numero_servicio='648'`);
+r = await comoTaller("creditos_comprar", { p_numero_servicio: "648", p_datos: { qnt: "5000" } });          // sin máx de proveedor → tope global 999
+ok(r?.ok === true && r.cantidad === 999, "créditos guarda: sin max_qnt → tope global 999", { cantidad: r?.cantidad });
+await db.exec(`update sop_proveedor.opcion set min_qnt = 3, max_qnt = 10 where proveedor_clave='pkgsmhub' and numero_servicio='648'`);
+r = await comoTaller("creditos_comprar", { p_numero_servicio: "648", p_datos: { email: "x@y.com" } });   // sin qnt → mínimo del ítem (3)
+ok(r?.ok === true && r.cantidad === 3, "créditos guarda: sin qnt con min_qnt=3 → cantidad 3", { cantidad: r?.cantidad });
+await db.exec(`update sop_proveedor.opcion set min_qnt = 1, max_qnt = 10 where proveedor_clave='pkgsmhub' and numero_servicio='648'`);   // restaura para el test de venta_comprar
 
 // 8) venta_comprar v2 (Licencias) también mintea el AT- (misma pieza _codigo_at).
 const licNum = (await uno("select numero_servicio n from sop_proveedor.opcion where proveedor_clave='pkgsmhub' and tipo='SERVER' and categoria='licencia' and costo > 0 limit 1"))?.n;
