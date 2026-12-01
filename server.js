@@ -4553,7 +4553,20 @@ async function handleApi(req, res, pathname) {
       setupRequired,
       users: user.role === "ADMIN" ? db.users.map(publicUser) : [],
       clients: db.clients.slice(0, 300).map((client) => publicClient(client, db)),
-      portalCustomers,
+      // Email del cliente (PII) y vipEffectiveUnitPrice (= costo interno + margen,
+      // permite derivar el costo FRP interno) + vipUnitMargin solo para ADMIN.
+      // Los operadores ven la lista sin esos campos sensibles.
+      portalCustomers: user.role === "ADMIN" ? portalCustomers : portalCustomers.map((c) => ({
+        id: c.id,
+        name: c.name,
+        whatsapp: c.whatsapp,
+        country: c.country,
+        status: c.status,
+        emailVerified: c.emailVerified,
+        isVip: c.isVip,
+        masterClientId: c.masterClientId,
+        createdAt: c.createdAt,
+      })),
       audit: user.role === "ADMIN" ? db.audit.slice(0, 50) : [],
       tickets: db.tickets.slice(0, 120).map((ticket) => publicTicket(ticket, db)),
       presence: publicPresence(db),
@@ -4638,8 +4651,12 @@ async function handleApi(req, res, pathname) {
   // audita y publica SSE para que el cliente vea el cambio en vivo.
   const portalVipMatch = pathname.match(/^\/api\/admin\/customer-clients\/([^/]+)\/vip$/);
   if (req.method === "POST" && portalVipMatch) {
-    if (!requireUser(user, res)) return;
     const db = await readDb();
+    // El estado VIP fija un margen de precio (0.5-1.0 USDT/unidad) que cambia lo
+    // que paga el cliente: es accion de pricing, solo ADMIN (su hermana /confirm
+    // ya es admin). Antes pedia solo requireUser -> cualquier operador (incluso
+    // un tecnico) podia tocar el margen.
+    if (!(await requireAdminWithAudit(user, res, db, "PORTAL_CLIENT_VIP_DENIED", portalVipMatch[1], { route: pathname }, "Solo administrador puede cambiar el estado VIP o su margen."))) return;
     const input = await parseJson(req);
     const clientId = portalVipMatch[1];
     const client = db.customerClients.find((candidate) => candidate.id === clientId);
@@ -6149,6 +6166,18 @@ async function serveStatic(req, res, pathname) {
   // esas termina en la web nueva en lugar de en un error.
   if (requestUsesPublicSite(req) && requestUsesRetiredRoute(pathname)) {
     res.writeHead(301, { Location: "/", "Cache-Control": "no-store" });
+    return res.end();
+  }
+
+  // El panel de operadores vive en ops.ariadgsm.com. En el dominio publico el
+  // shell de /admin se seguia sirviendo (cae al fallback public/index.html)
+  // aunque sus assets (app.js/styles.css) esten cortados por retiredPublicFiles:
+  // el panel renderizaba crudo y dejaba a la vista TODA la estructura interna
+  // (secciones, columnas, controles de caja) a cualquier visitante. Se redirige
+  // al subdominio de operadores, que es donde el panel funciona. 302 (temporal)
+  // porque el roadmap contempla un futuro cutover de dominio a /admin.
+  if (requestUsesPublicSite(req) && requestUsesAdminShell(pathname)) {
+    res.writeHead(302, { Location: `https://ops.ariadgsm.com${pathname}`, "Cache-Control": "no-store" });
     return res.end();
   }
 
