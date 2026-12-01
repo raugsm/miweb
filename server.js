@@ -4395,7 +4395,25 @@ const handleFrpApi = createFrpRoutes({
   writeDb,
 });
 
+const LEGACY_OFF = envFlag(process.env.ARIAD_LEGACY_OFF);
+// Rutas /api que SIGUEN vivas con el sistema viejo retirado: las publicas de la web
+// AriTool + el cloud-sync maquina-a-maquina (HMAC). Todo lo demas (operador/portal/FRP
+// viejo, que usa el Postgres viejo) se corta con 410 cuando ARIAD_LEGACY_OFF=1.
+function esApiPublica(pathname) {
+  return pathname === "/api/health"
+    || pathname === "/api/pais"
+    || pathname.startsWith("/api/public/")
+    || pathname.startsWith("/api/operativa-v2/cloud/");
+}
+
 async function handleApi(req, res, pathname) {
+  // DESMANTELAMIENTO del sistema viejo de AriadGSM (Peter, 01-dic): con ARIAD_LEGACY_OFF=1
+  // se retiran TODAS las rutas /api del operador/portal/FRP viejo. La web publica de AriTool
+  // no las usa (lee Base A y sus edges), asi deja de depender del Postgres viejo y se cierra
+  // el ataque de esas rutas. OFF por defecto (tests y dev siguen funcionando igual).
+  if (LEGACY_OFF && pathname.startsWith("/api/") && !esApiPublica(pathname)) {
+    return sendJson(res, 410, { error: "sistema_retirado" });
+  }
   if (pathname === "/api/operativa-v2/cloud/sync") {
     return handleCloudSyncApi(req, res);
   }
