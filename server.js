@@ -4412,7 +4412,9 @@ async function handleApi(req, res, pathname) {
   // no las usa (lee Base A y sus edges), asi deja de depender del Postgres viejo y se cierra
   // el ataque de esas rutas. OFF por defecto (tests y dev siguen funcionando igual).
   if (LEGACY_OFF && pathname.startsWith("/api/") && !esApiPublica(pathname)) {
-    return sendJson(res, 410, { error: "sistema_retirado" });
+    // 404 neutro (no 410 "retirado"): la respuesta no debe revelar que estas
+    // rutas existieron. Se ven como endpoints inexistentes.
+    return sendJson(res, 404, { error: "not_found" });
   }
   if (pathname === "/api/operativa-v2/cloud/sync") {
     return handleCloudSyncApi(req, res);
@@ -6195,8 +6197,10 @@ async function serveStatic(req, res, pathname) {
   // al subdominio de operadores, que es donde el panel funciona. 302 (temporal)
   // porque el roadmap contempla un futuro cutover de dominio a /admin.
   if (requestUsesPublicSite(req) && requestUsesAdminShell(pathname)) {
-    res.writeHead(302, { Location: `https://ops.ariadgsm.com${pathname}`, "Cache-Control": "no-store" });
-    return res.end();
+    // 404 neutro: /admin ya no existe y NO redirigimos a ops (no revelamos el
+    // subdominio ni que hubo un panel). Sin senales de que algo existio.
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+    return res.end("Not Found");
   }
 
   // La guia y el soporte dejaron de ser paginas y pasaron a ser secciones de
@@ -6516,9 +6520,11 @@ createServer(async (req, res) => {
     // del deploy por ese dominio (es el UNICO custom domain verificado del servicio);
     // si el gate lo corta con 410, el deploy nunca queda sano ("No open ports detected"
     // -> timeout -> 502, la caida que vimos). El resto de ops.ariadgsm.com sigue retirado.
+    // 404 NEUTRO (no 410 ni mensaje): no damos ninguna senal de que aqui hubo un
+    // panel/operadores. /api/health sigue pasando (Render health-checkea por ops).
     if (requestUsesOpsHost(req) && (req.url || "/").split("?")[0] !== "/api/health") {
-      res.writeHead(410, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
-      return res.end("El panel de operadores de AriadGSM fue retirado.");
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+      return res.end("Not Found");
     }
     const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
     if (url.pathname.startsWith("/api/")) {
