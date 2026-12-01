@@ -4,7 +4,9 @@ services:
     runtime: node
     plan: standard
     buildCommand: pnpm install && pnpm build
-    preDeployCommand: pnpm run postgres:migrate:apply
+    # preDeployCommand retirado (01-dic): corria migraciones contra el Postgres
+    # viejo ANTES de levantar; si esa base fallaba, el deploy caia y con el la web
+    # publica. El sistema viejo esta en desmantelamiento y no necesita migraciones.
     startCommand: pnpm start
     healthCheckPath: /api/health
     envVars:

@@ -6468,7 +6468,16 @@ async function sendWebIndex(res, pathname = "/") {
   res.end(html);
 }
 
-await ensureDb();
+// DESACOPLE del Postgres viejo (Peter, 01-dic). La web publica de AriTool NO usa
+// este almacen (lee Base A y la Supabase de AriadGSM Cliente); solo el sistema
+// viejo de operadores, en desmantelamiento, lo usaba. ensureDb() NO debe tumbar
+// el arranque si la base vieja no esta: asi el servicio (y con el la web publica)
+// levanta igual, y la base vieja se puede quitar sin caer el sitio.
+try {
+  await ensureDb();
+} catch (error) {
+  console.error("ensureDb fallo al arrancar; se continua (sistema viejo en desmantelamiento, la web publica no lo necesita):", error?.message || error);
+}
 
 createServer(async (req, res) => {
   try {
