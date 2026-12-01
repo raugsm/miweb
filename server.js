@@ -6482,6 +6482,17 @@ createServer(async (req, res) => {
     if (isProduction) {
       res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
     }
+    // DESMANTELAMIENTO de la base de datos antigua de AriadGSM (Peter, 01-dic:
+    // "quita todo lo que tenga que ver con la base antigua"). El subdominio
+    // ops.ariadgsm.com servia el panel de operadores completo (login, usuarios,
+    // tickets, FRP, pricing, cierre de caja) sobre el Postgres viejo. Se retira el
+    // host entero con 410 Gone. La web publica de AriTool (ariadgsm.com) NO se ve
+    // afectada: vive en otro host y lee Base A (sdarsjdwnuimjruthjwz), no este
+    // almacen. El borrado de los datos del Postgres viejo es un paso aparte.
+    if (requestUsesOpsHost(req)) {
+      res.writeHead(410, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+      return res.end("El panel de operadores de AriadGSM fue retirado.");
+    }
     const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
     if (url.pathname.startsWith("/api/")) {
       await handleApi(req, res, url.pathname);
