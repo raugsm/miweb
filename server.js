@@ -6494,7 +6494,11 @@ createServer(async (req, res) => {
     // host entero con 410 Gone. La web publica de AriTool (ariadgsm.com) NO se ve
     // afectada: vive en otro host y lee Base A (sdarsjdwnuimjruthjwz), no este
     // almacen. El borrado de los datos del Postgres viejo es un paso aparte.
-    if (requestUsesOpsHost(req)) {
+    // /api/health DEBE pasar aun en ops.ariadgsm.com: Render corre el health check
+    // del deploy por ese dominio (es el UNICO custom domain verificado del servicio);
+    // si el gate lo corta con 410, el deploy nunca queda sano ("No open ports detected"
+    // -> timeout -> 502, la caida que vimos). El resto de ops.ariadgsm.com sigue retirado.
+    if (requestUsesOpsHost(req) && (req.url || "/").split("?")[0] !== "/api/health") {
       res.writeHead(410, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
       return res.end("El panel de operadores de AriadGSM fue retirado.");
     }
