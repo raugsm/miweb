@@ -6469,16 +6469,12 @@ async function sendWebIndex(res, pathname = "/") {
 }
 
 // DESACOPLE del Postgres viejo (Peter, 01-dic). La web publica de AriTool NO usa
-// este almacen (lee Base A y la Supabase de AriadGSM Cliente); solo el sistema
-// viejo de operadores, en desmantelamiento, lo usaba. ensureDb() NO debe tumbar
-// el arranque si la base vieja no esta: asi el servicio (y con el la web publica)
-// levanta igual, y la base vieja se puede quitar sin caer el sitio.
-try {
-  await ensureDb();
-} catch (error) {
-  console.error("ensureDb fallo al arrancar; se continua (sistema viejo en desmantelamiento, la web publica no lo necesita):", error?.message || error);
-}
-
+// este almacen (lee Base A); solo el sistema viejo de operadores, en
+// desmantelamiento, lo usaba. El server ESCUCHA PRIMERO y recien despues inicia
+// el almacen en SEGUNDO PLANO (ver el listen callback abajo): asi un Postgres
+// viejo lento o inalcanzable NO bloquea el arranque. Antes `await ensureDb()`
+// ANTES de listen COLGABA el boot (el Postgres no rechaza, se queda esperando la
+// conexion) -> el proceso nunca escuchaba -> 502 en TODO, incluida la web publica.
 createServer(async (req, res) => {
   try {
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -6514,4 +6510,9 @@ createServer(async (req, res) => {
   }
 }).listen(port, () => {
   console.log(`AriadGSM Ops MVP listo en http://localhost:${port}`);
+  // Almacen en SEGUNDO PLANO: no bloquea el arranque. Si el Postgres viejo no
+  // esta o cuelga, la web publica sigue arriba igual (no usa este almacen).
+  ensureDb().catch((error) => {
+    console.error("ensureDb (segundo plano) fallo; la web publica sigue arriba (sistema viejo en desmantelamiento):", error?.message || error);
+  });
 });
