@@ -1,5 +1,5 @@
 import { assessPaymentProofsForAutomation } from "../payments/payment-verification.js";
-import { applyFrpJobDirectFinalizeLegacyState } from "../db/postgres-frp-core.js";
+import { applyFrpJobDirectFinalizeLegacyState } from "./direct-finalize.js";
 
 function canResolveFrpReviewJob(user, job) {
   if (job?.status !== "REQUIERE_REVISION") return true;
@@ -50,20 +50,12 @@ export function createFrpRoutes({
   classifyCostChange,
   computeProviderBaseline,
   readDb,
-  cancelFrpJobPostgres,
-  finalizeFrpJobDirectPostgres,
-  finalizeFrpJobPostgres,
-  markFrpJobReadyPostgres,
-  reviewFrpJobPostgres,
   requireActiveFrpTechnician,
   requireAdminWithAudit,
   requireFrpAccess,
   requireFrpCostManagerWithAudit,
   requireFrpPaymentReviewer,
   requireUser,
-  reviewFrpPaymentPostgres,
-  takeFrpJobPostgres,
-  takeNextFrpJobPostgres,
   sanitizeFinalLogImages,
   sanitizePaymentProofImages,
   sendJson,
@@ -679,22 +671,6 @@ export function createFrpRoutes({
     if (!order) return sendJson(res, 404, { error: "Orden FRP no encontrada." });
     const action = cleanText(input.action, 20);
     const proofs = Array.isArray(order.paymentProofs) ? order.paymentProofs : [];
-    if (reviewFrpPaymentPostgres) {
-      const result = await reviewFrpPaymentPostgres({
-        orderId: order.id,
-        action,
-        reason: cleanText(input.reason, 160),
-        userId: user.id,
-        reviewedAt: nowIso(),
-      });
-      if (!result.ok) return sendJson(res, result.status || 500, { error: result.error || "Error interno." });
-      const nextDb = await readDb();
-      const nextOrder = nextDb.frpOrders.find((candidate) => candidate.id === result.orderId);
-      if (!nextOrder) return sendJson(res, 404, { error: "Orden FRP no encontrada." });
-      publishPortalOrdersForFrpOrder(nextDb, nextOrder, result.publishReason);
-      publishFrpOps(nextDb, "payment_review_resolved");
-      return sendJson(res, 200, { order: publicFrpOrder(nextOrder, nextDb), frp: publicFrpState(nextDb, user) });
-    }
     if (!proofs.length) return sendJson(res, 400, { error: "No hay comprobante cargado para validar." });
     if (action === "approve") {
       order.paymentStatus = "COMPROBANTE_RECIBIDO";
@@ -766,22 +742,6 @@ export function createFrpRoutes({
     if (!requireUser(user, res)) return;
     const db = await readDb();
     if (!(await requireFrpAccess(user, res, db, "FRP_JOB_READY_DENIED", frpJobReadyMatch[1]))) return;
-    if (markFrpJobReadyPostgres) {
-      const result = await markFrpJobReadyPostgres({
-        jobId: frpJobReadyMatch[1],
-        userId: user.id,
-        userRole: user.role,
-        readyAt: nowIso(),
-      });
-      if (!result.ok) return sendJson(res, result.status || 500, { error: result.error || "No se pudo enviar el trabajo FRP a tecnico." });
-      const nextDb = await readDb();
-      const nextJob = nextDb.frpJobs.find((candidate) => candidate.id === result.jobId);
-      const nextOrder = nextDb.frpOrders.find((candidate) => candidate.id === result.orderId);
-      if (!nextJob) return sendJson(res, 500, { error: "Trabajo FRP enviado a tecnico, pero la lectura reconstruida no lo encontro." });
-      publishPortalOrdersForFrpOrder(nextDb, nextOrder, result.publishReason || "frp_job_ready");
-      publishFrpOps(nextDb, result.publishReason || "frp_job_ready");
-      return sendJson(res, 200, { job: publicFrpJob(nextJob, nextDb), frp: publicFrpState(nextDb, user) });
-    }
     const job = db.frpJobs.find((candidate) => candidate.id === frpJobReadyMatch[1]);
     const order = db.frpOrders.find((candidate) => candidate.id === job?.orderId);
     if (!job || !order) return sendJson(res, 404, { error: "Trabajo FRP no encontrado." });
@@ -820,21 +780,6 @@ export function createFrpRoutes({
     const db = await readDb();
     if (!(await requireFrpAccess(user, res, db, "FRP_JOB_TAKE_DENIED", frpJobTakeMatch[1]))) return;
     if (!(await requireActiveFrpTechnician(user, res, db, "FRP_JOB_TAKE_NOT_ACTIVE", frpJobTakeMatch[1]))) return;
-    if (takeFrpJobPostgres) {
-      const result = await takeFrpJobPostgres({
-        jobId: frpJobTakeMatch[1],
-        userId: user.id,
-        takenAt: nowIso(),
-      });
-      if (!result.ok) return sendJson(res, result.status || 500, { error: result.error || "No se pudo tomar el trabajo FRP." });
-      const nextDb = await readDb();
-      const nextJob = nextDb.frpJobs.find((candidate) => candidate.id === result.jobId);
-      const nextOrder = nextDb.frpOrders.find((candidate) => candidate.id === result.orderId);
-      if (!nextJob) return sendJson(res, 500, { error: "Trabajo FRP tomado, pero la lectura reconstruida no lo encontro." });
-      publishPortalOrdersForFrpOrder(nextDb, nextOrder, result.publishReason || "frp_job_taken");
-      publishFrpOps(nextDb, result.publishReason || "frp_job_taken");
-      return sendJson(res, 200, { job: publicFrpJob(nextJob, nextDb), frp: publicFrpState(nextDb, user) });
-    }
     const activeJob = frpActiveJobForUser(db, user);
     if (activeJob) return sendJson(res, 409, { error: `Ya tienes un FRP en proceso: ${activeJob.code}.` });
     const job = db.frpJobs.find((candidate) => candidate.id === frpJobTakeMatch[1]);
@@ -865,20 +810,6 @@ export function createFrpRoutes({
     const db = await readDb();
     if (!(await requireFrpAccess(user, res, db, "FRP_JOB_TAKE_DENIED"))) return;
     if (!(await requireActiveFrpTechnician(user, res, db, "FRP_JOB_TAKE_NOT_ACTIVE", "frp-take-next"))) return;
-    if (takeNextFrpJobPostgres) {
-      const result = await takeNextFrpJobPostgres({
-        userId: user.id,
-        takenAt: nowIso(),
-      });
-      if (!result.ok) return sendJson(res, result.status || 500, { error: result.error || "No se pudo tomar el siguiente FRP." });
-      const nextDb = await readDb();
-      const nextJob = nextDb.frpJobs.find((candidate) => candidate.id === result.jobId);
-      const nextOrder = nextDb.frpOrders.find((candidate) => candidate.id === result.orderId);
-      if (!nextJob) return sendJson(res, 500, { error: "Trabajo FRP tomado, pero la lectura reconstruida no lo encontro." });
-      publishPortalOrdersForFrpOrder(nextDb, nextOrder, result.publishReason || "frp_job_taken");
-      publishFrpOps(nextDb, result.publishReason || "frp_job_taken");
-      return sendJson(res, 200, { job: publicFrpJob(nextJob, nextDb), frp: publicFrpState(nextDb, user) });
-    }
     const activeJob = frpActiveJobForUser(db, user);
     if (activeJob) return sendJson(res, 409, { error: `Ya tienes un FRP en proceso: ${activeJob.code}.` });
     const job = db.frpJobs
@@ -924,24 +855,6 @@ export function createFrpRoutes({
       hour12: false,
     }).format(new Date());
     const finalLog = inputLog || job.finalLog || `Finalizado por ${user.name || "operador"} a las ${limaTime}`;
-    if (finalizeFrpJobPostgres) {
-      const result = await finalizeFrpJobPostgres({
-        jobId: frpJobFinalizeMatch[1],
-        userId: user.id,
-        userRole: user.role,
-        finalLog,
-        finalImages,
-        doneAt: nowIso(),
-      });
-      if (!result.ok) return sendJson(res, result.status || 500, { error: result.error || "No se pudo finalizar el trabajo FRP." });
-      const nextDb = await readDb();
-      const nextJob = nextDb.frpJobs.find((candidate) => candidate.id === result.jobId);
-      const nextOrder = nextDb.frpOrders.find((candidate) => candidate.id === result.orderId);
-      if (!nextJob) return sendJson(res, 500, { error: "Trabajo FRP finalizado, pero la lectura reconstruida no lo encontro." });
-      publishPortalOrdersForFrpOrder(nextDb, nextOrder, result.publishReason || "frp_job_done");
-      publishFrpOps(nextDb, result.publishReason || "frp_job_done");
-      return sendJson(res, 200, { job: publicFrpJob(nextJob, nextDb), frp: publicFrpState(nextDb, user) });
-    }
     job.status = "FINALIZADO";
     job.finalLog = finalLog;
     if (finalImages.length) job.finalImages = finalImages;
@@ -990,24 +903,6 @@ export function createFrpRoutes({
       hour12: false,
     }).format(new Date());
     const finalLog = inputLog || job.finalLog || `Finalizado directo por ${user.name || "operador"} a las ${limaTime}`;
-    if (finalizeFrpJobDirectPostgres) {
-      const result = await finalizeFrpJobDirectPostgres({
-        jobId: job.id,
-        userId: user.id,
-        userRole: user.role,
-        finalLog,
-        finalImages,
-        doneAt: nowIso(),
-      });
-      if (!result.ok) return sendJson(res, result.status || 500, { error: result.error || "No se pudo finalizar el trabajo FRP." });
-      const nextDb = await readDb();
-      const nextJob = nextDb.frpJobs.find((candidate) => candidate.id === result.jobId);
-      const nextOrder = nextDb.frpOrders.find((candidate) => candidate.id === result.orderId);
-      if (!nextJob) return sendJson(res, 500, { error: "Trabajo FRP finalizado, pero la lectura reconstruida no lo encontro." });
-      publishPortalOrdersForFrpOrder(nextDb, nextOrder, result.publishReason || "frp_job_done");
-      publishFrpOps(nextDb, result.publishReason || "frp_job_done");
-      return sendJson(res, 200, { job: publicFrpJob(nextJob, nextDb), frp: publicFrpState(nextDb, user) });
-    }
     const jobs = db.frpJobs.filter((candidate) => candidate.orderId === order.id);
     const portalItem = job.portalOrderItemId
       ? db.customerOrderItems.find((candidate) => candidate.id === job.portalOrderItemId)
@@ -1070,24 +965,6 @@ export function createFrpRoutes({
     // payment_reverted es terminal (la orden murio). Los demas reasons liberan
     // el job a la cola para que otro tecnico intente.
     const nextStatus = reason === "payment_reverted" ? "CANCELADO" : "LISTO_PARA_TECNICO";
-    if (cancelFrpJobPostgres) {
-      const result = await cancelFrpJobPostgres({
-        jobId: frpJobCancelMatch[1],
-        userId: user.id,
-        userRole: user.role,
-        reason,
-        note,
-        canceledAt: nowIso(),
-      });
-      if (!result.ok) return sendJson(res, result.status || 500, { error: result.error || "No se pudo cancelar el trabajo FRP." });
-      const nextDb = await readDb();
-      const nextJob = nextDb.frpJobs.find((candidate) => candidate.id === result.jobId);
-      const nextOrder = nextDb.frpOrders.find((candidate) => candidate.id === result.orderId);
-      if (!nextJob) return sendJson(res, 500, { error: "Trabajo FRP cancelado, pero la lectura reconstruida no lo encontro." });
-      publishPortalOrdersForFrpOrder(nextDb, nextOrder, result.publishReason || "frp_job_canceled");
-      publishFrpOps(nextDb, result.publishReason || "frp_job_canceled");
-      return sendJson(res, 200, { job: publicFrpJob(nextJob, nextDb), frp: publicFrpState(nextDb, user) });
-    }
     job.status = nextStatus;
     job.technicianId = "";
     job.takenAt = "";
@@ -1121,23 +998,6 @@ export function createFrpRoutes({
     if (job.technicianId && job.technicianId !== user.id && user.role !== "ADMIN") return sendJson(res, 403, { error: "Este trabajo lo tomo otro tecnico." });
     const reason = cleanText(input.reason, 180);
     if (!reason) return sendJson(res, 400, { error: "Indica motivo de revision." });
-    if (reviewFrpJobPostgres) {
-      const result = await reviewFrpJobPostgres({
-        jobId: job.id,
-        userId: user.id,
-        userRole: user.role,
-        reason,
-        reviewedAt: nowIso(),
-      });
-      if (!result.ok) return sendJson(res, result.status || 500, { error: result.error || "No se pudo enviar el trabajo FRP a revision." });
-      const nextDb = await readDb();
-      const nextJob = nextDb.frpJobs.find((candidate) => candidate.id === result.jobId);
-      const nextOrder = nextDb.frpOrders.find((candidate) => candidate.id === result.orderId);
-      if (!nextJob) return sendJson(res, 500, { error: "Trabajo FRP enviado a revision, pero la lectura reconstruida no lo encontro." });
-      publishPortalOrdersForFrpOrder(nextDb, nextOrder, result.publishReason || "frp_job_review_required");
-      publishFrpOps(nextDb, result.publishReason || "frp_job_review_required");
-      return sendJson(res, 200, { job: publicFrpJob(nextJob, nextDb), frp: publicFrpState(nextDb, user) });
-    }
     job.status = "REQUIERE_REVISION";
     job.reviewReason = reason;
     job.updatedAt = nowIso();

@@ -118,24 +118,6 @@ import { createPortalRoutes } from "./server/portal/portal-routes.js";
 import { buildClientAppFrpPriceReport } from "./server/public/frp-prices.js";
 import { createStorage } from "./server/db/storage.js";
 import {
-  customerSessionLookup,
-  operatorLoginAttempt,
-  operatorSessionDelete,
-  operatorSessionLookup,
-} from "./server/db/postgres-auth.js";
-import { confirmPortalCustomerPostgres } from "./server/db/postgres-customer-admin.js";
-import { insertAuditEvent } from "./server/db/postgres-audit.js";
-import {
-  cancelFrpJobPostgres,
-  finalizeFrpJobDirectPostgres,
-  finalizeFrpJobPostgres,
-  markFrpJobReadyPostgres,
-  reviewFrpJobPostgres,
-  reviewFrpPaymentPostgres,
-  takeFrpJobPostgres,
-  takeNextFrpJobPostgres,
-} from "./server/db/postgres-frp-core.js";
-import {
   applySwitch as applyTechnicianSwitch,
   eligibleTechnicians,
   isActiveFrpTechnician,
@@ -911,19 +893,9 @@ function defaultDb() {
 }
 
 const storage = createStorage({ dataDir, defaultDb });
-// PostgreSQL runtime must not persist incidental full-snapshot rewrites from read/session paths.
-const runtimeSnapshotWritesEnabled = storage.driver !== "postgres";
 
 function envFlag(value) {
   return ["1", "true", "yes"].includes(String(value || "").trim().toLowerCase());
-}
-
-function useGranularCustomerAuth() {
-  return storage.driver === "postgres" && envFlag(process.env.POSTGRES_AUTH_GRANULAR_CUSTOMER);
-}
-
-function useGranularOperatorAuth() {
-  return storage.driver === "postgres" && envFlag(process.env.POSTGRES_AUTH_GRANULAR_OPERATOR);
 }
 
 function releaseCommitFromEnv(env = process.env) {
@@ -1049,7 +1021,7 @@ async function readDb() {
       changed = true;
     }
   }
-  if (changed && runtimeSnapshotWritesEnabled) await writeDb(db);
+  if (changed) await writeDb(db);
   return db;
 }
 
@@ -1060,10 +1032,6 @@ async function writeDb(db) {
 async function persistAuditEventOnly(event, { db = null, alreadyInDb = false, label = "audit" } = {}) {
   try {
     if (!event) return;
-    if (storage.driver === "postgres") {
-      await insertAuditEvent(event);
-      return;
-    }
     const targetDb = db || await readDb();
     if (!alreadyInDb) pushAuditEvent(targetDb, event);
     await writeDb(targetDb);
@@ -3477,14 +3445,6 @@ function renewExpiredFavorableLocks(db) {
 async function getCurrentUser(req) {
   const token = getCookie(req, "ariad_session");
   if (!token) return null;
-  if (useGranularOperatorAuth()) {
-    const deviceToken = getCookie(req, deviceCookieName);
-    return operatorSessionLookup(hashToken(token), deviceToken ? hashToken(deviceToken) : "", {
-      sessionVersion,
-      trustedDeviceVersion,
-      presenceWriteIntervalMs,
-    });
-  }
   const db = await readDb();
   const now = Date.now();
   const before = db.sessions.length;
@@ -3492,12 +3452,12 @@ async function getCurrentUser(req) {
   const session = db.sessions.find((candidate) => candidate.tokenHash === hashToken(token));
   let shouldWrite = db.sessions.length !== before;
   if (!session) {
-    if (shouldWrite && runtimeSnapshotWritesEnabled) await writeDb(db);
+    if (shouldWrite) await writeDb(db);
     return null;
   }
   const user = db.users.find((candidate) => candidate.id === session.userId);
   if (!user || !user.active) {
-    if (shouldWrite && runtimeSnapshotWritesEnabled) await writeDb(db);
+    if (shouldWrite) await writeDb(db);
     return null;
   }
   if (user.role === "ADMIN") {
@@ -3510,7 +3470,7 @@ async function getCurrentUser(req) {
         sessionDeviceId: session.deviceId || "",
         currentDeviceId: device?.id || "",
       });
-      if (runtimeSnapshotWritesEnabled) await writeDb(db);
+      await writeDb(db);
       return null;
     }
   }
@@ -3519,39 +3479,17 @@ async function getCurrentUser(req) {
     session.lastSeenAt = new Date(now).toISOString();
     shouldWrite = true;
   }
-  if (shouldWrite && runtimeSnapshotWritesEnabled) await writeDb(db);
+  if (shouldWrite) await writeDb(db);
   return user;
 }
 
 async function getCurrentCustomerContext(req) {
   const token = getCookie(req, customerSessionCookieName);
-  if (useGranularCustomerAuth()) {
-    let deviceToken = getCookie(req, customerDeviceCookieName);
-    if (!deviceToken) deviceToken = crypto.randomBytes(32).toString("base64url");
-    const lookup = token
-      ? await customerSessionLookup(hashToken(token), hashToken(deviceToken), {
-        sessionVersion: customerSessionVersion,
-        presenceWriteIntervalMs,
-      })
-      : { user: null, client: null, session: null, device: null };
-    // Auth identity is granular, but legacy portal mutation routes still need a
-    // full snapshot until Fase C migrates orders/pagos/FRP. Do not use this path
-    // for GET /api/portal/session; that endpoint has a fully granular branch.
-    const db = await readDb();
-    const user = lookup?.user
-      ? db.customerUsers.find((candidate) => candidate.id === lookup.user.id) || lookup.user
-      : null;
-    const client = lookup?.client
-      ? db.customerClients.find((candidate) => candidate.id === lookup.client.id) || lookup.client
-      : null;
-    const device = lookup?.device || (deviceToken ? db.customerDevices.find((candidate) => candidate.tokenHash === hashToken(deviceToken)) : null);
-    return { db, user, client, device, session: lookup?.session || null, deviceToken };
-  }
   const db = await readDb();
   const { token: deviceToken, device } = ensureCustomerDevice(db, req);
   let shouldWrite = true;
   if (!token) {
-    if (shouldWrite && runtimeSnapshotWritesEnabled) await writeDb(db);
+    if (shouldWrite) await writeDb(db);
     return { db, user: null, client: null, device, deviceToken };
   }
   const now = Date.now();
@@ -3560,21 +3498,21 @@ async function getCurrentCustomerContext(req) {
   const session = db.customerSessions.find((candidate) => candidate.tokenHash === hashToken(token));
   shouldWrite = shouldWrite || before !== db.customerSessions.length;
   if (!session) {
-    if (shouldWrite && runtimeSnapshotWritesEnabled) await writeDb(db);
+    if (shouldWrite) await writeDb(db);
     return { db, user: null, client: null, device, deviceToken };
   }
   const user = db.customerUsers.find((candidate) => candidate.id === session.userId && candidate.active !== false);
   const client = user ? db.customerClients.find((candidate) => candidate.id === user.clientId && candidate.status !== "BLOQUEADO") : null;
   if (!user || !client) {
     db.customerSessions = db.customerSessions.filter((candidate) => candidate.id !== session.id);
-    if (runtimeSnapshotWritesEnabled) await writeDb(db);
+    await writeDb(db);
     return { db, user: null, client: null, device, deviceToken };
   }
   if (now - Number(session.lastSeenAtMs || 0) > presenceWriteIntervalMs) {
     session.lastSeenAtMs = now;
     session.lastSeenAt = new Date(now).toISOString();
   }
-  if (shouldWrite && runtimeSnapshotWritesEnabled) await writeDb(db);
+  if (shouldWrite) await writeDb(db);
   return { db, user, client, device, session, deviceToken };
 }
 
@@ -4325,7 +4263,6 @@ const handlePortalApi = createPortalRoutes({
   validateTurnstileIfConfigured,
   verifyPassword,
   writeDb,
-  useGranularCustomerAuth,
   usePortalGuestEnabled: () => envFlag(process.env.PORTAL_GUEST_ENABLED),
   usePortalGuestClaimEnabled: () => process.env.PORTAL_GUEST_CLAIM_ENABLED === undefined || envFlag(process.env.PORTAL_GUEST_CLAIM_ENABLED),
 });
@@ -4379,14 +4316,6 @@ const handleFrpApi = createFrpRoutes({
   requireFrpCostManagerWithAudit,
   requireFrpPaymentReviewer,
   requireUser,
-  cancelFrpJobPostgres: storage.driver === "postgres" ? cancelFrpJobPostgres : null,
-  finalizeFrpJobDirectPostgres: storage.driver === "postgres" ? finalizeFrpJobDirectPostgres : null,
-  finalizeFrpJobPostgres: storage.driver === "postgres" ? finalizeFrpJobPostgres : null,
-  markFrpJobReadyPostgres: storage.driver === "postgres" ? markFrpJobReadyPostgres : null,
-  reviewFrpJobPostgres: storage.driver === "postgres" ? reviewFrpJobPostgres : null,
-  reviewFrpPaymentPostgres: storage.driver === "postgres" ? reviewFrpPaymentPostgres : null,
-  takeFrpJobPostgres: storage.driver === "postgres" ? takeFrpJobPostgres : null,
-  takeNextFrpJobPostgres: storage.driver === "postgres" ? takeNextFrpJobPostgres : null,
   sanitizeFinalLogImages,
   sanitizePaymentProofImages,
   sendJson,
@@ -4601,7 +4530,7 @@ async function handleApi(req, res, pathname) {
   }
 
   // Confirmacion manual de cliente portal: via admin auditada para casos donde
-  // la verificacion por correo falla en el celular. En Postgres evita writeDb.
+  // la verificacion por correo falla en el celular.
   const portalConfirmMatch = pathname.match(/^\/api\/admin\/customer-clients\/([^/]+)\/confirm$/);
   if (req.method === "POST" && portalConfirmMatch) {
     const db = await readDb();
@@ -4610,19 +4539,6 @@ async function handleApi(req, res, pathname) {
     const input = await parseJson(req);
     const reason = cleanText(input.reason || "Confirmacion manual desde panel admin", 200);
     const confirmedAt = nowIso();
-
-    if (storage.driver === "postgres") {
-      const result = await confirmPortalCustomerPostgres({
-        clientId,
-        actorId: user.id,
-        confirmedAt,
-        reason,
-      });
-      if (!result.ok) return sendJson(res, result.status || 500, { error: result.error || "No se pudo confirmar el cliente." });
-      const nextDb = await readDb();
-      publishPortalOrders(nextDb, clientId, "portal_client_confirmed");
-      return sendJson(res, 200, result);
-    }
 
     const client = db.customerClients.find((candidate) => candidate.id === clientId);
     if (!client) return sendJson(res, 404, { error: "Cliente del portal no encontrado." });
@@ -4785,57 +4701,6 @@ async function handleApi(req, res, pathname) {
     const input = await parseJson(req);
     const email = normalizeEmail(input.email);
     const password = String(input.password || "");
-    if (useGranularOperatorAuth()) {
-      let deviceToken = getCookie(req, deviceCookieName);
-      if (!deviceToken) deviceToken = crypto.randomBytes(32).toString("base64url");
-      const token = crypto.randomBytes(32).toString("base64url");
-      const deviceInfo = {
-        tokenHash: hashToken(deviceToken),
-        userAgent: cleanText(req.headers["user-agent"] || "unknown", 180),
-        ipHash: hashToken(clientIp(req)),
-        nowIso: nowIso(),
-        nowMs: Date.now(),
-      };
-      const result = await operatorLoginAttempt(email, password, deviceInfo, {
-        operatorPin: String(input.operatorPin || ""),
-        setupToken,
-        verifyPassword,
-        sessionTokenHash: hashToken(token),
-        sessionVersion,
-        trustedDeviceVersion,
-        sessionMaxAgeSeconds,
-        deviceApprovalExpiresMs,
-        rateLimitOptions: {
-          bucket: "operator_login",
-          maxAttempts: maxOperatorLoginFailuresPerWindow,
-        },
-      });
-      if (result.status === "rate_limited") return sendJson(res, 429, { error: "Demasiados intentos. Intenta mas tarde." });
-      if (result.status === "invalid_credentials") return sendJson(res, 401, { error: "Credenciales invalidas." });
-      if (result.status === "inactive") return sendJson(res, 403, { error: "Cuenta pendiente de activacion por administrador." });
-      if (result.status === "admin_setup_pin_required") {
-        res.setHeader("Set-Cookie", cookieHeader(deviceCookieName, deviceToken, deviceMaxAgeSeconds, { sameSite: "Strict" }));
-        return sendJson(res, 409, {
-          error: result.pinLabel === "PIN operativo"
-            ? "PIN operativo requerido para solicitar aprobacion de este dispositivo."
-            : "Codigo de instalacion requerido para autorizar el primer dispositivo admin.",
-          code: "ADMIN_DEVICE_PIN_REQUIRED",
-          pinLabel: result.pinLabel || "PIN operativo",
-        });
-      }
-      if (result.status === "admin_approval_required") {
-        res.setHeader("Set-Cookie", cookieHeader(deviceCookieName, deviceToken, deviceMaxAgeSeconds, { sameSite: "Strict" }));
-        return sendJson(res, 409, {
-          error: "Solicitud enviada. Aprueba este dispositivo desde una PC admin ya autorizada.",
-          code: "ADMIN_DEVICE_APPROVAL_REQUIRED",
-        });
-      }
-      res.setHeader("Set-Cookie", [
-        cookieHeader("ariad_session", token, sessionMaxAgeSeconds, { sameSite: "Strict" }),
-        cookieHeader(deviceCookieName, deviceToken, deviceMaxAgeSeconds, { sameSite: "Strict" }),
-      ]);
-      return sendJson(res, 200, { user: publicUser(result.user) });
-    }
     const db = await readDb();
     const loginRate = portalRateLimitState(db, req, "operator_login", email);
     const existing = db.users.find((candidate) => candidate.email === email);
@@ -5163,14 +5028,6 @@ async function handleApi(req, res, pathname) {
 
   if (req.method === "POST" && pathname === "/api/logout") {
     const token = getCookie(req, "ariad_session");
-    if (useGranularOperatorAuth()) {
-      if (token) {
-        await operatorSessionDelete(hashToken(token));
-        if (user?.id) closeFrpOpsStreamsForUser(user.id, null, "operator_logged_out", "Sesion cerrada.");
-      }
-      res.setHeader("Set-Cookie", `ariad_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${isProduction ? "; Secure" : ""}`);
-      return sendNoContent(res);
-    }
     if (token) {
       const db = await readDb();
       db.sessions = db.sessions.filter((session) => session.tokenHash !== hashToken(token));

@@ -122,69 +122,6 @@ test("portal session keeps legacy path unchanged when customer granular flag is 
   assert.equal(res.headers["set-cookie"], "ariad_customer_device=legacy-device-token; Path=/");
 });
 
-test("portal customer granular login/session/logout do not call readDb or writeDb", async () => {
-  const calls = [];
-  const deps = baseDeps({
-    calls,
-    useGranularCustomerAuth: () => true,
-    readDb: async () => {
-      throw new Error("readDb must not be called by granular auth endpoints");
-    },
-    writeDb: async () => {
-      throw new Error("writeDb must not be called by granular auth endpoints");
-    },
-    customerLoginAttempt: async () => ({
-      status: "ok",
-      user: { id: "user-1" },
-      client: { id: "client-1" },
-      device: { id: "device-1" },
-    }),
-    customerSessionLookup: async () => ({
-      user: { id: "user-1" },
-      client: { id: "client-1" },
-      device: { id: "device-1" },
-    }),
-    customerSessionBootstrap: async () => ({
-      customer: { user: { id: "user-1" }, orders: [] },
-      catalog: { services: [] },
-    }),
-    customerSessionDelete: async () => {
-      calls.push("customerSessionDelete");
-      return { deleted: 1 };
-    },
-  });
-  const handler = createPortalRoutes(deps);
-
-  const loginRes = createMockRes();
-  await handler({
-    method: "POST",
-    cookies: {},
-    headers: { "user-agent": "node-test" },
-    body: { email: "bryams@example.com", password: "secret" },
-  }, loginRes, "/api/portal/login");
-  assert.equal(loginRes.status, 200);
-
-  const sessionRes = createMockRes();
-  await handler({
-    method: "GET",
-    cookies: {
-      ariad_customer_session: "session-token",
-      ariad_customer_device: "device-token",
-    },
-    headers: { "user-agent": "node-test" },
-  }, sessionRes, "/api/portal/session");
-  assert.equal(sessionRes.status, 200);
-
-  const logoutRes = createMockRes();
-  await handler({
-    method: "POST",
-    cookies: { ariad_customer_session: "session-token" },
-    headers: { "user-agent": "node-test" },
-  }, logoutRes, "/api/portal/logout");
-  assert.equal(logoutRes.status, 200);
-  assert.equal(calls.includes("customerSessionDelete"), true);
-});
-
 test("portal guest routes stay hidden when guest flag is off", async () => {
   const deps = baseDeps({
     usePortalGuestEnabled: () => false,

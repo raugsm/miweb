@@ -15,18 +15,9 @@
     "build": "tsc -b && vite build && node scripts/prerender-web.mjs",
     "preview": "vite preview",
     "start": "node server.js",
-    "test": "node --import ./scripts/disable-env-file.mjs --test test/phase3a.contract.test.js test/phase4.smoke.test.js test/phase5.technician-swap.test.js test/postgres-storage-guard.test.js test/postgres-auth.test.js test/portal-granular-auth.test.js test/operator-granular-auth.test.js test/audit-events-granular.test.js test/frp-payment-review-postgres.test.js test/portal-customer-confirm-postgres.test.js test/payment-verification-shadow.test.js test/web-hardening-cloud-sync.test.js test/portal-guest.test.js test/pricing-v2.test.js test/public-frp-prices.test.js test/portal-guest-routes.test.js test/portal-guest-claim.test.js test/portal-guest-sse.test.js test/public-campaign-tracking.test.js",
+    "test": "node --import ./scripts/disable-env-file.mjs --test test/phase3a.contract.test.js test/phase4.smoke.test.js test/phase5.technician-swap.test.js test/portal-granular-auth.test.js test/audit-events-granular.test.js test/payment-verification-shadow.test.js test/web-hardening-cloud-sync.test.js test/portal-guest.test.js test/pricing-v2.test.js test/public-frp-prices.test.js test/portal-guest-routes.test.js test/portal-guest-claim.test.js test/portal-guest-sse.test.js test/public-campaign-tracking.test.js",
     "test:web": "node --test test/web-buscador.test.mjs test/web-historial.test.mjs test/web-prerender.test.mjs test/web-recarga.test.mjs",
-    "test:smoke": "node --import ./scripts/disable-env-file.mjs --test test/phase4.smoke.test.js",
-    "postgres:check": "node scripts/postgres/check-connection.mjs",
-    "postgres:migrate": "node scripts/postgres/apply-migrations.mjs",
-    "postgres:migrate:apply": "node scripts/postgres/apply-migrations.mjs --apply",
-    "postgres:import": "node scripts/migration/import-users-json-to-postgres.mjs",
-    "postgres:import:apply": "node scripts/migration/import-users-json-to-postgres.mjs --apply",
-    "postgres:read-check": "node scripts/postgres/read-db-check.mjs",
-    "postgres:sync-drift": "node scripts/postgres/sync-json-drift.mjs",
-    "postgres:sync-drift:apply": "node scripts/postgres/sync-json-drift.mjs --apply",
-    "postgres:write-check": "node scripts/postgres/write-db-check.mjs"
+    "test:smoke": "node --import ./scripts/disable-env-file.mjs --test test/phase4.smoke.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
@@ -38,7 +29,6 @@
     "nodemailer": "^10.2.1",
     "pdfjs-dist": "^4.10.38",
     "pdfkit": "^0.18.0",
-    "pg": "^8.20.0",
     "qrcode": "^1.5.4",
     "radix-ui": "^1.6.7",
     "react": "^19.3.0",
