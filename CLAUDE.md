@@ -2,7 +2,7 @@
 
 Guía para agentes que trabajan en este repo. Proyecto: web unica de Ariad que unifica
 **AriadDesbloqueador** (landing + area de cliente) y **AriadGSM** (portal FRP + panel
-operador) en una sola SPA React + una API Node. Localizado en `C:\private_opencode\Ariad_Web`.
+operador) en una sola SPA React + una API Node. Localizado en `C:\private_opencode\miweb`.
 
 ## Comandos
 
@@ -10,10 +10,10 @@ operador) en una sola SPA React + una API Node. Localizado en `C:\private_openco
 - `pnpm dev:web` / `pnpm dev:api` — por separado.
 - `pnpm build` — `tsc -b && vite build` → `dist/` (lo sirve server.js en produccion).
 - `pnpm start` — `node server.js` sirviendo `dist/` + API (produccion local).
-- `pnpm test` — 126 tests de la API (node:test). Incluye el preloader
+- `pnpm test` — ~78 tests de la API (node:test). Incluye el preloader
   `scripts/disable-env-file.mjs` que aísla los tests del `.env` local.
+- `pnpm test:web` — tests del frontend (`test/web-*.test.mjs`).
 - `pnpm test:smoke` — solo `test/phase4.smoke.test.js`.
-- `pnpm postgres:*` — utilidades de migracion/importacion a Postgres (heredadas de miweb).
 
 Node >= 20 (dev en v24), pnpm 11. `packageManager: pnpm@11.20.0` en package.json.
 
@@ -27,9 +27,9 @@ Monolito de dos caras en un solo repo:
   son legacy servidas por la API (ver tabla de routing abajo).
 - **Backend**: `server.js` (~6.1k lineas) + `server/` — API Node AriadGSM SIN CAMBIOS
   de negocio: auth operador/cliente, tickets, FRP orders/jobs, pricing, daily close,
-  audit, SSE, PDFs. Persistencia JSON (`data/`) o Postgres (`ARIAD_STORAGE_DRIVER`).
+  audit, SSE, PDFs. Persistencia JSON (`data/`); el driver Postgres viejo fue retirado del proyecto.
 - **Supabase x2**: desbloqueador `sdarsjdwnuimjruthjwz` (consumido directo desde
-  `src/lib/supabase/`) y AriadGSM Cliente `duvpkpfivcnftxelgqtt` (solo backend).
+  `src/api/supabase.ts`) y AriadGSM Cliente `duvpkpfivcnftxelgqtt` (solo backend).
 
 ### Routing (serveStatic en server.js)
 
@@ -47,7 +47,7 @@ Monolito de dos caras en un solo repo:
 ## Sistema de diseño / temas (IMPORTANTE)
 
 - **Dos modos**: dark (default, clase `.dark` en `<html>`) y light. Toggle en
-  `SiteHeader`/`MobileMenu` via `useTheme()` (`src/lib/theme.tsx`, persistencia
+  `SiteHeader`/`MobileMenu` via `useTheme()` (`src/context/theme.tsx`, persistencia
   `localStorage["ariad-theme"]`). El `<html>` del index.html nace con `class="dark"`
   para evitar flash.
 - **Tokens** en `src/index.css`: `:root` = light, `.dark` = dark. Mapeados en
@@ -94,14 +94,18 @@ Monolito de dos caras en un solo repo:
    (heredado); el frontend nuevo SI usa tildes y rioplatense ("Descargá", "Entrá").
    Fechas de negocio en zona Lima (server/core/dates.js) — no tocar.
 9. **Dos proyectos Supabase distintos**: no confundir claves. La de
-   AriadDesbloqueador vive hardcodeada en `src/lib/supabase.ts` + `src/lib/release.tsx`
+   AriadDesbloqueador vive hardcodeada en `src/api/supabase.ts` + `src/services/release.tsx`
    (publica por diseno). La de AriadGSM Cliente va en `.env` / envVars de Render.
 
 ## Convenciones de codigo
 
-- React: componentes en `src/components/` (layout/, sections/, ui/ shadcn),
-  paginas en `src/pages/` (gsm/ para la seccion AriadGSM), datos estaticos en
-  `src/data/`, helpers en `src/lib/`, estado global futuro en `src/stores/`.
+- React: código en `src/`, organizado por tipo (alias `@/` → `src/`): `api/`
+  (conexión a Supabase + API GSM), `components/` (reutilizables; subcarpetas `layout/`
+  y `ui/` shadcn — el resto de componentes van en la raíz de `components/`), `context/`
+  (estado global: tema, portal GSM), `data/` (datos estáticos), `hooks/`, `pages/`
+  (gsm/ para la sección AriadGSM), `services/` (lógica de negocio del front: cuenta,
+  recarga, precios, historial, sesión, pagos…), `utils/` (helpers: `cn`, iconos, seo,
+  país, formato), `assets/` (estáticos; hoy viven en `public/`). No hay `redux`/`stores`.
 - Lazy-load de paginas secundarias en `App.tsx` (patron existente).
 - shadcn: agregar componentes con `pnpm dlx shadcn@latest add <x>` respetando
   `components.json` (style radix-nova, lucide, prefix vacio).
