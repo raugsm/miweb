@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { MAX_RESULTADOS, buscar, normalizar } from "../src/lib/buscador.ts";
+import { MAX_RESULTADOS, buscar, normalizar } from "../src/services/buscador.ts";
 
 // Misma forma que devuelve sop_publico.precios('PE'). Las palabras clave las carga el panel.
 function catalogo({ claves = {}, herramientasExtra = [] } = {}) {

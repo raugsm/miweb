@@ -2,8 +2,8 @@ import { Download, Loader2 } from "lucide-react"
 import type { ComponentProps } from "react"
 
 import { Button } from "@/components/ui/button"
-import { useRelease } from "@/lib/release"
-import { cn } from "@/lib/utils"
+import { useRelease } from "@/services/release"
+import { cn } from "@/utils/utils"
 
 type DownloadButtonProps = {
   label: string

@@ -7,8 +7,8 @@
  */
 import { useEffect, useState } from "react"
 
-import { usePais } from "@/lib/pais"
-import { traerPrecios, type Precios } from "@/lib/precios"
+import { usePais } from "@/utils/pais"
+import { traerPrecios, type Precios } from "@/services/precios"
 
 type EstadoPrecios = {
   cargando: boolean

@@ -14,7 +14,7 @@ import {
   type CobroActivo,
   type CobroCreado,
   type YapeCobro,
-} from "@/lib/cuenta"
+} from "@/services/cuenta"
 
 // Un ÚNICO flujo de recarga, INLINE (no modal), híbrido Binance/Yape, resumible y con
 // un solo pago activo a la vez. Vive integrado en el panel, debajo del saldo.

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { fechaCorta, filasHistorial, filtrarHistorial, iniciales, montoTexto } from "../src/lib/historial.ts";
+import { fechaCorta, filasHistorial, filtrarHistorial, iniciales, montoTexto } from "../src/services/historial.ts";
 
 const CATALOGO = { xiaomi_frp: "Xiaomi Reset + FRP", cuenta_mi: "Cuenta MI" };
 

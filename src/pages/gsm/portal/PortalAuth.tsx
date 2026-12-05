@@ -4,9 +4,9 @@
 import { useState, type FormEvent } from "react";
 
 import { Panel } from "@/components/Panel";
-import * as gsmApi from "@/lib/gsm/api";
-import { usePortal } from "@/lib/gsm/portal-context";
-import { cn } from "@/lib/utils";
+import * as gsmApi from "@/api/gsm";
+import { usePortal } from "@/context/portal-context";
+import { cn } from "@/utils/utils";
 
 type Tab = "login" | "register";
 

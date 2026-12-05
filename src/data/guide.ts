@@ -1,4 +1,4 @@
-import type { IconName } from "@/lib/icons"
+import type { IconName } from "@/utils/icons"
 
 export type GuideStep = {
   title: string

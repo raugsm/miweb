@@ -1,4 +1,4 @@
-import { iconMap, type IconName } from "@/lib/icons"
+import { iconMap, type IconName } from "@/utils/icons"
 
 type IconProps = {
   name: IconName

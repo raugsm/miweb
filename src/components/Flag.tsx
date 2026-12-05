@@ -1,6 +1,6 @@
 import { Globe } from "lucide-react"
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/utils/utils"
 
 // Banderas reales en SVG, servidas desde el propio dominio (la CSP del servidor
 // sólo permite `img-src 'self'`, así que no se usa ningún CDN externo).

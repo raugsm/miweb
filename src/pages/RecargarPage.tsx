@@ -21,15 +21,15 @@ import { ArrowRight, Check, CircleAlert, CircleCheck, Clock, Info, LoaderCircle,
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 
-import { C, MonedaAri, RUTAS } from "@/components/aritool/chrome"
-import { Aviso, Ayuda, BotonAviso, BotonGrande, BotonWhatsApp, FilaCopiar, Instruccion, PaginaPasos, Pasos, TituloPaso, useCompu, Volver } from "@/components/aritool/pasos"
+import { C, MonedaAri, RUTAS } from "@/components/chrome"
+import { Aviso, Ayuda, BotonAviso, BotonGrande, BotonWhatsApp, FilaCopiar, Instruccion, PaginaPasos, Pasos, TituloPaso, useCompu, Volver } from "@/components/pasos"
 import { usePrecios } from "@/hooks/use-precios"
-import { cobroActivo, cobroCancelar, pagoCobroCrear, pagoCobroEstado, resumenCliente, yapeConfirmar, yapeCrear, yapeEstado, type ResumenCliente } from "@/lib/cuenta"
-import { formatearPrecio, PAISES, type Precios } from "@/lib/precios"
-import { diaMesAnio, dosDecimales, enGrupos, hoyLocal, licenciaActivada, licenciaVigente, limpiarMonto, metodosDe, minSeg, MONTO_INICIAL, MONTO_MAX, MONTO_MIN, MONTOS, montoDeDireccion, montoElegido, montoValido, pagoDeActivo, pagoDeLaApp, pagoTexto, restan, textoPagoApp, type Metodo, type Pago, type PagoApp } from "@/lib/recarga"
-import { motivoRechazo } from "@/lib/sesion"
-import { useSeo } from "@/lib/seo"
-import { supabase } from "@/lib/supabase"
+import { cobroActivo, cobroCancelar, pagoCobroCrear, pagoCobroEstado, resumenCliente, yapeConfirmar, yapeCrear, yapeEstado, type ResumenCliente } from "@/services/cuenta"
+import { formatearPrecio, PAISES, type Precios } from "@/services/precios"
+import { diaMesAnio, dosDecimales, enGrupos, hoyLocal, licenciaActivada, licenciaVigente, limpiarMonto, metodosDe, minSeg, MONTO_INICIAL, MONTO_MAX, MONTO_MIN, MONTOS, montoDeDireccion, montoElegido, montoValido, pagoDeActivo, pagoDeLaApp, pagoTexto, restan, textoPagoApp, type Metodo, type Pago, type PagoApp } from "@/services/recarga"
+import { motivoRechazo } from "@/services/sesion"
+import { useSeo } from "@/utils/seo"
+import { supabase } from "@/api/supabase"
 
 type Producto = Pago["producto"]
 const NOMBRES: Record<Producto, string[]> = { credito: ["Cuánto", "Cómo pagás", "Pagá", "Listo"], licencia: ["Licencia", "Cómo pagás", "Pagá", "Listo"] }

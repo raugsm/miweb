@@ -8,9 +8,9 @@
 import { useMemo, useState } from "react";
 
 import { Panel } from "@/components/Panel";
-import { money, normalizeForMatch } from "@/lib/gsm/format";
-import { usePortal } from "@/lib/gsm/portal-context";
-import { cn } from "@/lib/utils";
+import { money, normalizeForMatch } from "@/utils/format";
+import { usePortal } from "@/context/portal-context";
+import { cn } from "@/utils/utils";
 
 const MIN_QUANTITY = 1;
 const MAX_QUANTITY = 10;

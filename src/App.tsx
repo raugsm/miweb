@@ -1,9 +1,9 @@
 import { lazy, Suspense } from "react"
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom"
 
-import { MarcoAriTool } from "@/components/aritool/Marco"
+import { MarcoAriTool } from "@/components/Marco"
 
-import { ReleaseProvider } from "@/lib/release"
+import { ReleaseProvider } from "@/services/release"
 import { HomeAriTool } from "@/pages/HomeAriTool"
 
 // Páginas secundarias en fragmentos separados: la portada carga solo lo que necesita.

@@ -5,10 +5,10 @@
 // "Recibo de operación" se activa solo cuando la orden queda FINALIZADA.
 
 import { Panel } from "@/components/Panel";
-import { money } from "@/lib/gsm/format";
-import { usePortal } from "@/lib/gsm/portal-context";
-import type { CustomerOrder, JobStatus, PublicOrderStatus } from "@/lib/gsm/types";
-import { cn } from "@/lib/utils";
+import { money } from "@/utils/format";
+import { usePortal } from "@/context/portal-context";
+import type { CustomerOrder, JobStatus, PublicOrderStatus } from "@/utils/types";
+import { cn } from "@/utils/utils";
 
 const STATUS_LABEL: Record<PublicOrderStatus, string> = {
   SOLICITUD_RECIBIDA: "Solicitud recibida",

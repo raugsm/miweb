@@ -6,8 +6,8 @@ import { DownloadButton } from "@/components/DownloadButton"
 import { GridPattern, Kicker, Panel } from "@/components/Panel"
 import { changelog, tagLabel, type ChangeTag } from "@/data/changelog"
 import { product, requirements } from "@/data/product"
-import { useRelease } from "@/lib/release"
-import { useSeo } from "@/lib/seo"
+import { useRelease } from "@/services/release"
+import { useSeo } from "@/utils/seo"
 
 const tagColor: Record<ChangeTag, string> = {
   nuevo: "border-cobalt/50 bg-cobalt/10 text-kicker",

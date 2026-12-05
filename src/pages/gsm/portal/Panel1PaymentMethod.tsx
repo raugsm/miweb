@@ -8,15 +8,15 @@
 import { useMemo } from "react";
 
 import { Panel } from "@/components/Panel";
-import { money } from "@/lib/gsm/format";
+import { money } from "@/utils/format";
 import {
   PANEL_1_PILL_SLOTS,
   paymentAmountText,
   paymentForSlot,
   writeLastSelectedPill,
-} from "@/lib/gsm/payments";
-import { usePortal } from "@/lib/gsm/portal-context";
-import { cn } from "@/lib/utils";
+} from "@/services/payments";
+import { usePortal } from "@/context/portal-context";
+import { cn } from "@/utils/utils";
 
 import { PaymentFlag } from "./PaymentFlag";
 

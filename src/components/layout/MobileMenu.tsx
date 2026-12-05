@@ -12,8 +12,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { brand, crossNav, downloadNav, mainNav, sessionCta } from "@/data/product"
-import { useTheme } from "@/lib/theme"
-import { cn } from "@/lib/utils"
+import { useTheme } from "@/context/theme"
+import { cn } from "@/utils/utils"
 
 type MobileMenuProps = {
   open: boolean

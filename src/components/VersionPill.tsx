@@ -1,5 +1,5 @@
-﻿import { useRelease } from "@/lib/release"
-import { cn } from "@/lib/utils"
+﻿import { useRelease } from "@/services/release"
+import { cn } from "@/utils/utils"
 
 type VersionPillProps = {
   tone?: "dark" | "light"

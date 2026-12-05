@@ -13,15 +13,15 @@ import { AlertCircle, Clock, Info, Lock, type LucideIcon, Mail, User, WifiOff } 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 
-import { AuthCard, AuthShell, AyudaWhatsApp, Banner, BotonPausa, BotonPrimario, BotonSecundario, CabezaAuth, Campo, CampoPassword, CampoSelect, CodigoCorreo, Divisor, EnlaceCentro, ReglasPassword } from "@/components/aritool/auth"
-import { C, FranjaSoporte, HeaderMobile, MenuMobile, PieMobile, RUTAS, WA } from "@/components/aritool/chrome"
+import { AuthCard, AuthShell, AyudaWhatsApp, Banner, BotonPausa, BotonPrimario, BotonSecundario, CabezaAuth, Campo, CampoPassword, CampoSelect, CodigoCorreo, Divisor, EnlaceCentro, ReglasPassword } from "@/components/auth"
+import { C, FranjaSoporte, HeaderMobile, MenuMobile, PieMobile, RUTAS, WA } from "@/components/chrome"
 import { PAISES } from "@/data/paises"
 import { usePrecios } from "@/hooks/use-precios"
-import { confirmar, entrarWeb, solicitarAcceso, verificado } from "@/lib/cuenta"
-import { usePais } from "@/lib/pais"
-import { useSeo } from "@/lib/seo"
-import { entregarPrevio, pendientePrevio, valorPrevio } from "@/lib/previo"
-import { supabase } from "@/lib/supabase"
+import { confirmar, entrarWeb, solicitarAcceso, verificado } from "@/services/cuenta"
+import { usePais } from "@/utils/pais"
+import { useSeo } from "@/utils/seo"
+import { entregarPrevio, pendientePrevio, valorPrevio } from "@/services/previo"
+import { supabase } from "@/api/supabase"
 
 type Vista = "cargando" | "ya" | "ingresar" | "crear" | "yaExiste" | "codigo" | "rec1" | "rec2" | "rec3" | "reclisto"
 type Aviso = { tipo: "rojo" | "ambar" | "azul"; icono: LucideIcon; texto: string } | null

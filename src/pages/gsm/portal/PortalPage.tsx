@@ -9,15 +9,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Container } from "@/components/Container";
 import { Kicker } from "@/components/Panel";
-import * as gsmApi from "@/lib/gsm/api";
-import type { ProofUpload } from "@/lib/gsm/api";
+import * as gsmApi from "@/api/gsm";
+import type { ProofUpload } from "@/api/gsm";
 import {
   PANEL_1_PILL_SLOTS,
   paymentForSlot,
   readLastSelectedPill,
   resolveSelectedPayment,
-} from "@/lib/gsm/payments";
-import { PortalProvider, usePortal } from "@/lib/gsm/portal-context";
+} from "@/services/payments";
+import { PortalProvider, usePortal } from "@/context/portal-context";
 
 import { MyOrders } from "./MyOrders";
 import { Panel1PaymentMethod } from "./Panel1PaymentMethod";

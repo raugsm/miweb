@@ -14,9 +14,9 @@
 import { useState } from "react";
 
 import { Panel } from "@/components/Panel";
-import { derivePanel4State } from "@/lib/gsm/flow-state";
-import { usePortal } from "@/lib/gsm/portal-context";
-import { cn } from "@/lib/utils";
+import { derivePanel4State } from "@/services/flow-state";
+import { usePortal } from "@/context/portal-context";
+import { cn } from "@/utils/utils";
 
 const REDIRECTOR_HREF = "/downloads/usbredirector-customer-module.exe";
 

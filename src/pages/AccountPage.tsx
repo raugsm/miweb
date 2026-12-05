@@ -22,10 +22,10 @@ import { OtpInput } from "@/components/OtpInput"
 import { SearchableSelect } from "@/components/SearchableSelect"
 import { Button } from "@/components/ui/button"
 import { PAISES } from "@/data/paises"
-import { confirmar, entrarWeb, solicitarAcceso, verificado } from "@/lib/cuenta"
-import { supabase } from "@/lib/supabase"
-import { cn } from "@/lib/utils"
-import { useSeo } from "@/lib/seo"
+import { confirmar, entrarWeb, solicitarAcceso, verificado } from "@/services/cuenta"
+import { supabase } from "@/api/supabase"
+import { cn } from "@/utils/utils"
+import { useSeo } from "@/utils/seo"
 
 // Acceso del técnico.
 //

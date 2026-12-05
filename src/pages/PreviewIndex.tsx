@@ -5,7 +5,7 @@
  */
 import { useState } from "react"
 
-import { C } from "@/components/aritool/chrome"
+import { C } from "@/components/chrome"
 
 type Seccion = { t: string; src: string; h: number; nota?: string }
 

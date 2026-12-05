@@ -8,10 +8,10 @@
 import { useEffect, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
 
-import { C, Cont, FranjaSoporte, HeaderDesktop, HeaderMobile, MenuMobile, PieDesktop, PieMobile } from "@/components/aritool/chrome"
+import { C, Cont, FranjaSoporte, HeaderDesktop, HeaderMobile, MenuMobile, PieDesktop, PieMobile } from "@/components/chrome"
 import { legalContact, legalSections, legalUpdated, type LegalBlock, type LegalSection } from "@/data/legal"
 import { usePrecios } from "@/hooks/use-precios"
-import { useSeo } from "@/lib/seo"
+import { useSeo } from "@/utils/seo"
 
 type LegalProps = { ids: string[]; titulo: string; descripcion: string; ruta: string; otro: { ruta: string; texto: string } }
 

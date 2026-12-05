@@ -8,10 +8,10 @@ import { House, Search } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 
-import { BuscadorCelular, BuscadorCompu } from "@/components/aritool/buscador"
-import { C, FranjaSoporte, HeaderDesktop, HeaderMobile, MenuMobile, PieDesktop, PieMobile, RUTAS } from "@/components/aritool/chrome"
+import { BuscadorCelular, BuscadorCompu } from "@/components/buscador"
+import { C, FranjaSoporte, HeaderDesktop, HeaderMobile, MenuMobile, PieDesktop, PieMobile, RUTAS } from "@/components/chrome"
 import { usePrecios } from "@/hooks/use-precios"
-import { useSeo } from "@/lib/seo"
+import { useSeo } from "@/utils/seo"
 
 const TITULO = "Esa página no existe"
 const TEXTO = "Puede que el enlace sea viejo. Buscá lo que necesitás o volvé al inicio."

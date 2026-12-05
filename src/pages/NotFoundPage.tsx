@@ -2,7 +2,7 @@
 
 import { Container } from "@/components/Container"
 import { Button } from "@/components/ui/button"
-import { useSeo } from "@/lib/seo"
+import { useSeo } from "@/utils/seo"
 
 export function NotFoundPage() {
   useSeo({

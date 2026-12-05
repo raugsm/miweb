@@ -29,7 +29,7 @@ try {
   const mod = await vite.ssrLoadModule("/src/prerender/ingresar.tsx")
   dibujo = mod.render()
   RUTA = mod.RUTA
-  WA = (await vite.ssrLoadModule("/src/components/aritool/chrome.tsx")).WA
+  WA = (await vite.ssrLoadModule("/src/components/chrome.tsx")).WA
 } finally {
   await vite.close()
 }

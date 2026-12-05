@@ -8,14 +8,14 @@
 import { Download, HardDrive, Minus, Monitor, Square, Usb, Wifi, X } from "lucide-react"
 import { useEffect, useState } from "react"
 
-import { C, Cont, FranjaSoporte, HeaderDesktop, HeaderMobile, IconoWA, MenuMobile, PieDesktop, PieMobile, WA } from "@/components/aritool/chrome"
-import { BotonCopiarEnlace } from "@/components/aritool/descarga"
+import { C, Cont, FranjaSoporte, HeaderDesktop, HeaderMobile, IconoWA, MenuMobile, PieDesktop, PieMobile, WA } from "@/components/chrome"
+import { BotonCopiarEnlace } from "@/components/descarga"
 import { usePrecios } from "@/hooks/use-precios"
-import { enlaceDescarga, RUTA_DESCARGA } from "@/lib/descarga"
-import { usePais } from "@/lib/pais"
-import { paisDeUrl, type Precios } from "@/lib/precios"
-import { useRelease } from "@/lib/release"
-import { useSeo } from "@/lib/seo"
+import { enlaceDescarga, RUTA_DESCARGA } from "@/services/descarga"
+import { usePais } from "@/utils/pais"
+import { paisDeUrl, type Precios } from "@/services/precios"
+import { useRelease } from "@/services/release"
+import { useSeo } from "@/utils/seo"
 
 const LEYENDA = [
   { n: "1", t: "Marcas y servicios", s: "A la izquierda elegís la marca: Xiaomi, Infinix, Tecno, itel. Arriba, el servicio." },

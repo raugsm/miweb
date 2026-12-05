@@ -18,8 +18,8 @@ import { RecargaPanel } from "@/components/RecargaPanel"
 import { SearchableSelect } from "@/components/SearchableSelect"
 import { Button } from "@/components/ui/button"
 import { PAISES } from "@/data/paises"
-import { resumenCliente, completarCuenta, verificado, type ResumenCliente } from "@/lib/cuenta"
-import { supabase } from "@/lib/supabase"
+import { resumenCliente, completarCuenta, verificado, type ResumenCliente } from "@/services/cuenta"
+import { supabase } from "@/api/supabase"
 
 const inputClass =
   "mt-1 h-11 w-full rounded-lg border border-line bg-field px-3 text-sm text-foreground placeholder:text-foreground/30 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"

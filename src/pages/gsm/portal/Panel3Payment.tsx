@@ -13,11 +13,11 @@
 import { useMemo, useRef, useState } from "react";
 
 import { Panel } from "@/components/Panel";
-import type { ProofUpload } from "@/lib/gsm/api";
-import { orderInPaymentFlow } from "@/lib/gsm/flow-state";
-import { paymentAmountText } from "@/lib/gsm/payments";
-import { usePortal } from "@/lib/gsm/portal-context";
-import { cn } from "@/lib/utils";
+import type { ProofUpload } from "@/api/gsm";
+import { orderInPaymentFlow } from "@/services/flow-state";
+import { paymentAmountText } from "@/services/payments";
+import { usePortal } from "@/context/portal-context";
+import { cn } from "@/utils/utils";
 
 import { PaymentFlag } from "./PaymentFlag";
 

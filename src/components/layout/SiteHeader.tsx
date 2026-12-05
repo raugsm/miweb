@@ -6,8 +6,8 @@ import { Container } from "@/components/Container"
 import { Button } from "@/components/ui/button"
 import { brand, crossNav, downloadNav, mainNav, sessionCta } from "@/data/product"
 import { useScrollSpy } from "@/hooks/use-scroll-spy"
-import { useTheme } from "@/lib/theme"
-import { cn } from "@/lib/utils"
+import { useTheme } from "@/context/theme"
+import { cn } from "@/utils/utils"
 
 const MobileMenu = lazy(() =>
   import("@/components/layout/MobileMenu").then((m) => ({

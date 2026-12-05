@@ -7,14 +7,14 @@ import { Download } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 
-import { C, FranjaSoporte, HeaderDesktop, HeaderMobile, MenuMobile, PieDesktop, PieMobile } from "@/components/aritool/chrome"
+import { C, FranjaSoporte, HeaderDesktop, HeaderMobile, MenuMobile, PieDesktop, PieMobile } from "@/components/chrome"
 import { novedades } from "@/data/novedades"
 import { usePrecios } from "@/hooks/use-precios"
-import { RUTA_DESCARGA } from "@/lib/descarga"
-import { usePais } from "@/lib/pais"
-import { paisDeUrl } from "@/lib/precios"
-import { useRelease } from "@/lib/release"
-import { useSeo } from "@/lib/seo"
+import { RUTA_DESCARGA } from "@/services/descarga"
+import { usePais } from "@/utils/pais"
+import { paisDeUrl } from "@/services/precios"
+import { useRelease } from "@/services/release"
+import { useSeo } from "@/utils/seo"
 
 function fmtFecha(iso: string): string {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00:00`) : new Date(iso)

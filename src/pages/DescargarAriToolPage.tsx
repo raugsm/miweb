@@ -8,15 +8,15 @@ import { ArrowRight, Download, Monitor, RefreshCw, Shield } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 
-import { C, FranjaSoporte, HeaderDesktop, HeaderMobile, IconoWA, LogoAriCaja, MenuMobile, PieDesktop, PieMobile, RUTAS, WA, useAncla } from "@/components/aritool/chrome"
-import { BotonCopiarEnlace } from "@/components/aritool/descarga"
+import { C, FranjaSoporte, HeaderDesktop, HeaderMobile, IconoWA, LogoAriCaja, MenuMobile, PieDesktop, PieMobile, RUTAS, WA, useAncla } from "@/components/chrome"
+import { BotonCopiarEnlace } from "@/components/descarga"
 import { novedades } from "@/data/novedades"
 import { usePrecios } from "@/hooks/use-precios"
-import { enlaceDescarga, RUTA_DESCARGA } from "@/lib/descarga"
-import { usePais } from "@/lib/pais"
-import { paisDeUrl } from "@/lib/precios"
-import { useRelease } from "@/lib/release"
-import { useSeo } from "@/lib/seo"
+import { enlaceDescarga, RUTA_DESCARGA } from "@/services/descarga"
+import { usePais } from "@/utils/pais"
+import { paisDeUrl } from "@/services/precios"
+import { useRelease } from "@/services/release"
+import { useSeo } from "@/utils/seo"
 
 const AYUDA = [
   { icon: Shield, t: "Windows la frena", s: 'Tocá "Más información" y después "Ejecutar de todas formas".' },

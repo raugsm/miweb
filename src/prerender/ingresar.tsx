@@ -10,9 +10,9 @@ import { LucideProvider } from "lucide-react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { StaticRouter } from "react-router-dom"
 
-import { WA } from "@/components/aritool/chrome"
-import { PaisProvider } from "@/lib/pais"
-import { ReleaseProvider } from "@/lib/release"
+import { WA } from "@/components/chrome"
+import { PaisProvider } from "@/utils/pais"
+import { ReleaseProvider } from "@/services/release"
 import { CuentaCelular } from "@/pages/CuentaPage"
 import { IngresarCompu } from "@/pages/IngresarPrototipoPage"
 

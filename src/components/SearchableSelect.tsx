@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react"
 import { Check, ChevronDown } from "lucide-react"
 
 import { Flag } from "@/components/Flag"
-import { cn } from "@/lib/utils"
+import { cn } from "@/utils/utils"
 
 export type SelectOption = {
   value: string

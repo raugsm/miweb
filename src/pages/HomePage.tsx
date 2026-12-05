@@ -1,13 +1,13 @@
-import { BentoGridSection } from "@/components/sections/BentoGridSection"
-import { DevicesSection } from "@/components/sections/DevicesSection"
-import { FaqSection } from "@/components/sections/FaqSection"
-import { FeaturesSection } from "@/components/sections/FeaturesSection"
-import { GuideSection } from "@/components/sections/GuideSection"
-import { Hero } from "@/components/sections/Hero"
-import { PricingSection } from "@/components/sections/PricingSection"
-import { ServiciosSection } from "@/components/sections/ServiciosSection"
-import { SupportSection } from "@/components/sections/SupportSection"
-import { useSeo } from "@/lib/seo"
+import { BentoGridSection } from "@/components/BentoGridSection"
+import { DevicesSection } from "@/components/DevicesSection"
+import { FaqSection } from "@/components/FaqSection"
+import { FeaturesSection } from "@/components/FeaturesSection"
+import { GuideSection } from "@/components/GuideSection"
+import { Hero } from "@/components/Hero"
+import { PricingSection } from "@/components/PricingSection"
+import { ServiciosSection } from "@/components/ServiciosSection"
+import { SupportSection } from "@/components/SupportSection"
+import { useSeo } from "@/utils/seo"
 
 export function HomePage() {
   useSeo({

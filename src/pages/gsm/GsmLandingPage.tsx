@@ -14,7 +14,7 @@ import {
   type GsmPrice,
   type GsmPriceReport,
 } from "@/data/gsm"
-import { useSeo } from "@/lib/seo"
+import { useSeo } from "@/utils/seo"
 
 const PRICE_REFRESH_MS = 15_000
 
