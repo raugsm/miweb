@@ -152,7 +152,7 @@ export function BotonAviso({ children, onClick, ocupado, secundario }: { childre
   )
 }
 
-/** "WhatsApp +51 935 186 037" (W14-E, demora y pausa). `mensaje`: lo que ya va escrito al abrir el chat. */
+/** "WhatsApp +51 940 558 951" (W14-E, demora y pausa). `mensaje`: lo que ya va escrito al abrir el chat. */
 export function BotonWhatsApp({ datos, mensaje }: { datos: Precios | null; mensaje?: string }) {
   const base = datos?.soporte.whatsapp ?? WA
   const numero = base.split("?")[0].replace(/\D/g, "").replace(/^(\d{2})(\d{3})(\d{3})(\d{3})$/, "+$1 $2 $3 $4")

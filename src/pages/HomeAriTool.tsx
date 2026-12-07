@@ -112,7 +112,7 @@ function HeroDesktop({ datos, busqueda }: { datos: Precios | null; busqueda: str
             <span style={{ color: C.muted2, fontSize: 13 }}>Pagos al instante</span>
             <span className="size-1 rounded-full" style={{ background: "#2a3650" }} />
             <IconoWA className="size-[17px]" style={{ color: C.waGreen }} />
-            <a href={datos?.soporte.whatsapp ?? WA} target="_blank" rel="noreferrer" style={{ color: C.muted2, fontSize: 13 }}>Soporte +51 935 186 037</a>
+            <a href={datos?.soporte.whatsapp ?? WA} target="_blank" rel="noreferrer" style={{ color: C.muted2, fontSize: 13 }}>Soporte +51 940 558 951</a>
           </div>
         </div>
         <AppCompu />

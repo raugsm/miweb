@@ -88,7 +88,7 @@ export function SupportSection() {
                   Escribir por WhatsApp
                 </a>
               </Button>
-              <p className="mt-3 text-xs text-foreground/45">+51 935 186 037</p>
+              <p className="mt-3 text-xs text-foreground/45">+51 940 558 951</p>
             </Panel>
           </div>
         </Container>

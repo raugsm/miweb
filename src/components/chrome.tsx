@@ -14,7 +14,7 @@ import { nombreMoneda, paisesDisponibles, simboloMoneda, type Precios } from "@/
 import { useRelease } from "@/services/release"
 import { useSesion } from "@/services/sesion"
 
-export const WA = "https://wa.me/51935186037"
+export const WA = "https://wa.me/51940558951"
 
 // Direcciones de la web. Todo enlace interno sale de acá.
 export const RUTAS = {
@@ -245,7 +245,7 @@ export function HeaderDesktop({ datos, active }: { datos: Precios | null; active
             <span className="flex size-[30px] items-center justify-center rounded-full" style={{ background: C.waGreen }}><IconoWA className="size-[18px]" style={{ color: "#fff" }} /></span>
             <span className="flex flex-col leading-tight">
               <span style={{ color: C.waText, fontWeight: 700, fontSize: 9, letterSpacing: "0.8px" }}>SOPORTE WHATSAPP</span>
-              <span style={{ color: C.title, fontWeight: 600, fontSize: 14 }}>+51 935 186 037</span>
+              <span style={{ color: C.title, fontWeight: 600, fontSize: 14 }}>+51 940 558 951</span>
             </span>
           </a>
           <PaisSelector datos={datos} />
@@ -293,7 +293,7 @@ export function FranjaSoporte({ datos }: { datos: Precios | null }) {
     <a href={datos?.soporte.whatsapp ?? WA} target="_blank" rel="noreferrer" className="flex h-9 items-center justify-center gap-2" style={{ background: C.waBg, borderBottom: "1px solid #14532d" }}>
       <IconoWA className="size-4" style={{ color: C.waGreen }} />
       <span style={{ color: "#86efac", fontWeight: 500, fontSize: 13 }}>Soporte</span>
-      <span style={{ color: C.title, fontWeight: 700, fontSize: 14 }}>+51 935 186 037</span>
+      <span style={{ color: C.title, fontWeight: 700, fontSize: 14 }}>+51 940 558 951</span>
     </a>
   )
 }
@@ -365,7 +365,7 @@ export function MenuMobile({ datos, onClose }: { datos: Precios | null; onClose:
         </Link>
         <a href={datos?.soporte.whatsapp ?? WA} target="_blank" rel="noreferrer" className="flex items-center gap-3" style={{ background: C.waBg, border: `1px solid ${C.waBorder}`, borderRadius: 12, padding: 12 }}>
           <span className="flex size-9 items-center justify-center rounded-full" style={{ background: C.waGreen }}><IconoWA className="size-[21px]" style={{ color: "#fff" }} /></span>
-          <span className="flex flex-col gap-px"><span style={{ color: "#86efac", fontWeight: 500, fontSize: 12, lineHeight: "15px" }}>Soporte por WhatsApp</span><span style={{ color: C.title, fontWeight: 700, fontSize: 17, lineHeight: "21px" }}>+51 935 186 037</span></span>
+          <span className="flex flex-col gap-px"><span style={{ color: "#86efac", fontWeight: 500, fontSize: 12, lineHeight: "15px" }}>Soporte por WhatsApp</span><span style={{ color: C.title, fontWeight: 700, fontSize: 17, lineHeight: "21px" }}>+51 940 558 951</span></span>
         </a>
       </div>
     </div>

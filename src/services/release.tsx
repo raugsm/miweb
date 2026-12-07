@@ -14,7 +14,7 @@ const SUPABASE_URL = "https://sdarsjdwnuimjruthjwz.supabase.co"
 const SUPABASE_KEY = "sb_publishable_XVMUL7TMS7SjAtKV42Hn6g_Bpksm3Ux"
 
 // Enlace de soporte por defecto (se reemplaza por el del servidor si está fijado).
-const SOPORTE_FALLBACK = "https://wa.me/51935186037"
+const SOPORTE_FALLBACK = "https://wa.me/51940558951"
 
 // Cada cuánto vuelve a preguntar la pestaña que está a la vista.
 const REFRESCO_MS = 60_000
