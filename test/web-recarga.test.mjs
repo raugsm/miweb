@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { diaMesAnio, enGrupos, hoyLocal, horaLocal, licenciaActivada, licenciaVigente, limpiarMonto, metodosDe, minSeg, montoDeDireccion, montoElegido, montoValido, pagoDeActivo, pagoDeLaApp, pagoTexto, restan, textoPagoApp } from "../src/services/recarga.ts";
+import { creditoLocal, diaMesAnio, enGrupos, hoyLocal, horaLocal, licenciaActivada, licenciaVigente, limpiarMonto, metodosDe, minSeg, montoDeDireccion, montoElegido, montoValido, pagoDeActivo, pagoDeLaApp, pagoTexto, restan, textoPagoApp } from "../src/services/recarga.ts";
 
 test("otro monto: solo dígitos, sin ceros adelante, sin cero suelto, 4 cifras como mucho", () => {
   assert.equal(limpiarMonto(""), "");
@@ -151,4 +151,19 @@ test("pago de la app: Binance en USDT, y una hora que no se entiende no se muest
   assert.equal(textoPagoApp(p, false), "FRP · 3.20 USDT por Binance · ticket TK-FVY2. Terminalo en la app AriTool o esperá a que venza. Después podés recargar acá.");
   assert.equal(horaLocal("nada"), "");
   assert.equal(horaLocal(new Date(2026, 0, 1, 9, 5).toISOString()), "09:05");
+});
+
+test("precio del crédito en moneda local: primero la tasa del país (lo que cobra Yape), credito_local de respaldo", () => {
+  const pe = (tasa, credito_local = 3.5) => ({ pais: { moneda: "pen", tasa }, app: { credito_local } });
+  // 26-dic: tasa PE 3.6 y credito_local 3.50 → 10 créditos son S/ 36, no S/ 35.
+  assert.equal(creditoLocal(pe(3.6)), 3.6);
+  assert.equal(10 * creditoLocal(pe(3.6)), 36);
+  // Sin tasa (o rota), el parámetro de la app.
+  assert.equal(creditoLocal(pe(null)), 3.5);
+  assert.equal(creditoLocal(pe(0)), 3.5);
+  assert.equal(creditoLocal({ pais: { moneda: "pen" }, app: { credito_local: 3.5 } }), 3.5);
+  // Sin ninguno de los dos, o en dólares, no hay precio local.
+  assert.equal(creditoLocal(pe(null, null)), null);
+  assert.equal(creditoLocal({ pais: { moneda: "usdt", tasa: 1 }, app: { credito_local: 1 } }), null);
+  assert.equal(creditoLocal(null), null);
 });

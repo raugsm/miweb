@@ -13,6 +13,20 @@ export const MONTOS = [10, 20, 50, 100]
 /** El que viene elegido al entrar, como en el dibujo. */
 export const MONTO_INICIAL = 20
 
+/**
+ * Precio de 1 crédito (= USD 1) en la moneda del país, como lo cobra la base: pago.cobro_crear_yape hace
+ * round(coalesce(tasa del país, yape_precio_credito_pen) × créditos, 2). Primero la tasa del país (la misma
+ * que convierte los demás precios); `credito_local` solo si no hay tasa. null = sin precio local (USD/USDT o
+ * sin datos). Con credito_local la web mostraba S/ 35 por 10 créditos y Yape cobraba S/ 36 (26-dic).
+ */
+export function creditoLocal(datos: { pais: { moneda: string; tasa?: number | null }; app?: { credito_local: number | null } | null } | null | undefined): number | null {
+  if (!datos) return null
+  if (datos.pais.moneda === "usd" || datos.pais.moneda === "usdt") return null
+  const tasa = datos.pais.tasa
+  if (tasa != null && tasa > 0) return tasa
+  return datos.app?.credito_local ?? null
+}
+
 export type Metodo = "yape" | "binance"
 
 /** Lo que el cliente va tecleando en "Otro monto" → solo dígitos, sin ceros adelante, 4 cifras como mucho. */

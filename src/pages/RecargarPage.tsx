@@ -26,7 +26,7 @@ import { Aviso, Ayuda, BotonAviso, BotonGrande, BotonWhatsApp, FilaCopiar, Instr
 import { usePrecios } from "@/hooks/use-precios"
 import { cobroActivo, cobroCancelar, pagoCobroCrear, pagoCobroEstado, resumenCliente, yapeConfirmar, yapeCrear, yapeEstado, type ResumenCliente } from "@/services/cuenta"
 import { formatearPrecio, PAISES, type Precios } from "@/services/precios"
-import { diaMesAnio, dosDecimales, enGrupos, hoyLocal, licenciaActivada, licenciaVigente, limpiarMonto, metodosDe, minSeg, MONTO_INICIAL, MONTO_MAX, MONTO_MIN, MONTOS, montoDeDireccion, montoElegido, montoValido, pagoDeActivo, pagoDeLaApp, pagoTexto, restan, textoPagoApp, type Metodo, type Pago, type PagoApp } from "@/services/recarga"
+import { creditoLocal, diaMesAnio, dosDecimales, enGrupos, hoyLocal, licenciaActivada, licenciaVigente, limpiarMonto, metodosDe, minSeg, MONTO_INICIAL, MONTO_MAX, MONTO_MIN, MONTOS, montoDeDireccion, montoElegido, montoValido, pagoDeActivo, pagoDeLaApp, pagoTexto, restan, textoPagoApp, type Metodo, type Pago, type PagoApp } from "@/services/recarga"
 import { motivoRechazo } from "@/services/sesion"
 import { useSeo } from "@/utils/seo"
 import { supabase } from "@/api/supabase"
@@ -505,7 +505,9 @@ function PasoAPaso({ producto }: { producto: Producto }) {
   // ---------- paso 1 · Cuánto ----------
   if (paso === 1) {
     const sirve = montoValido(monto)
-    const aprox = (n: number) => (datos?.app?.credito_local != null && datos.pais.moneda !== "usd" && datos.pais.moneda !== "usdt" ? `≈ ${formatearPrecio(n * datos.app.credito_local, datos.pais.moneda)}` : null)
+    // Tasa del país primero, como lo cobra Yape (creditoLocal); credito_local solo de respaldo.
+    const credito = creditoLocal(datos)
+    const aprox = (n: number) => (credito != null && datos ? `≈ ${formatearPrecio(n * credito, datos.pais.moneda)}` : null)
     const tarjetaMonto = (n: number) => {
       const sel = !otro && tarjeta === n
       return (
@@ -759,7 +761,7 @@ function precioDe(datos: Precios | null, metodo: Metodo, monto: number | null): 
   if (!app) return null
   const de = (unidad: number | null, licencia: number | null) => (monto == null ? licencia : unidad != null ? monto * unidad : null)
   if (metodo === "yape") {
-    const soles = de(app.credito_local, app.licencia_anual_local)
+    const soles = de(creditoLocal(datos), app.licencia_anual_local)
     return datos.pais.moneda === "pen" && soles != null ? `S/ ${dosDecimales(soles)}` : null
   }
   const usdt = de(app.credito_usd, app.licencia_anual_usd)
